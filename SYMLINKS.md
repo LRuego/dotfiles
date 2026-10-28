@@ -6,6 +6,7 @@ Repo paths (relative to this directory) and where they are linked on the system.
 
 | Repo path | Link |
 |---|---|
+| `feh/` | `~/.config/feh` |
 | `ghostty/` | `~/.config/ghostty` |
 | `hypr/` | `~/.config/hypr` |
 | `lazygit/` | `~/.config/lazygit` |
@@ -27,6 +28,7 @@ Repo paths (relative to this directory) and where they are linked on the system.
 | `zathura/zathurarc` | `~/.config/zathura/zathurarc` |
 | `zathura/atheme` | `~/.config/zathura/atheme` |
 | `eza/theme.yml` | `~/.config/eza/theme.yml` |
+| `feh/feh.desktop` | `~/.local/share/applications/feh.desktop` (runs `feh-fit`) |
 | `systemd/user/bt-agent.service` | `~/.config/systemd/user/bt-agent.service` |
 | `systemd/user/taildrop.service` | `~/.config/systemd/user/taildrop.service` |
 | `systemd/user/wayvnc.service` | `~/.config/systemd/user/wayvnc.service` |

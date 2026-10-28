@@ -23,7 +23,7 @@ play = [
 	{ run = 'mpv %s', orphan = true, desc = "Play" },
 ]
 image = [
-	{ run = 'feh %s', orphan = true, desc = "View" },
+	{ run = '~/.config/feh/feh-fit %s', orphan = true, desc = "View" },
 ]
 pdf = [
 	{ run = 'zathura %s', orphan = true, desc = "View PDF" },

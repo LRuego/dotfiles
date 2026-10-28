@@ -1,0 +1,19 @@
+# Vim-style navigation and zoom
+prev_img h Left BackSpace
+next_img l Right space
+zoom_in k Up KP_Add
+zoom_out j Down KP_Subtract
+zoom_fit 0 slash KP_Divide
+zoom_default 1 asterisk KP_Multiply
+
+# Free h, k and e (slideshow pause, keep viewport, exif move or go)
+toggle_pause
+toggle_keep_vp
+toggle_exif E
+
+# Actions from `themes`: y copy, e edit in satty, D trash, O open in yazi
+action_0 Return
+action_1 y
+action_2 e
+action_3 D
+action_4 O

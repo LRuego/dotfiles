@@ -1,0 +1,5 @@
+# Wheel zooms; Ctrl+wheel and the side buttons switch images
+zoom_in 4
+zoom_out 5
+prev_img 8 C-4
+next_img 9 C-5

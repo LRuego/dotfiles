@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+# Runs feh with the window sized to each image (no empty borders), capped to the area tiled windows use (bar, gaps_out and border respected).
+# The window is resized again whenever feh switches images (its title changes); feh's --scale-down refits the image.
+
+FEH=/usr/bin/feh
+
+# Non-viewer modes (wallpaper, list, montage, ...) and no Hyprland: plain feh
+for a in "$@"; do
+    case "$a" in
+        --bg*|-l|--list|-L|--customlist|-m|--montage|-i|--index|-t|--thumbnails|-u|--unloadable|-U|--loadable|-h|--help|-v|--version)
+            exec "$FEH" "$@" ;;
+    esac
+done
+[ -n "$HYPRLAND_INSTANCE_SIGNATURE" ] || exec "$FEH" "$@"
+
+# A single image: open its whole folder at that image, so h/l can browse
+[ $# -eq 1 ] && [ -f "$1" ] && set -- --start-at "$1"
+
+# Hyprland's outer gaps (top right bottom left) and border, so a full-size window lines up with tiled ones
+read -r GT GR GB GL < <(hyprctl getoption general:gaps_out -j | jq -r '.css | split(" ") | map(tonumber)
+    | if length == 1 then [.[0], .[0], .[0], .[0]] elif length == 2 then [.[0], .[1], .[0], .[1]] else . end | join(" ")')
+BORDER=$(hyprctl getoption general:border_size -j | jq -r '.int')
+
+# Prints "W H X Y": the image fitted into monitor $2's tiling area (focused monitor when empty), centered in it
+place() {
+    local w h o bx by bw bh
+    read -r w h o < <(magick identify -ping -format '%w %h %[orientation]\n' "$1[0]" 2>/dev/null) || return 1
+    case "$o" in LeftTop|RightTop|RightBottom|LeftBottom) read -r w h <<< "$h $w" ;; esac
+    read -r bx by bw bh < <(hyprctl monitors -j | jq -r --arg id "$2" \
+        --argjson gt "$GT" --argjson gr "$GR" --argjson gb "$GB" --argjson gl "$GL" --argjson b "$BORDER" '
+        .[] | select(if $id == "" then .focused else (.id | tostring) == $id end) | .reserved as $r
+        | [.x + $r[0] + $gl + $b, .y + $r[1] + $gt + $b,
+           (.width / .scale | floor) - $r[0] - $r[2] - $gl - $gr - 2 * $b,
+           (.height / .scale | floor) - $r[1] - $r[3] - $gt - $gb - 2 * $b] | map(floor) | join(" ")')
+    [ -n "$bh" ] || return 1
+    # scale = min(1, bw/w, bh/h)
+    if (( w * bh > h * bw )); then (( w > bw )) && { h=$(( h * bw / w )); w=$bw; }
+    else (( h > bh )) && { w=$(( w * bh / h )); h=$bh; }; fi
+    echo "$w $h $(( bx + (bw - w) / 2 )) $(( by + (bh - h) / 2 ))"
+}
+
+# Resizes and moves feh's window to "W H X Y"
+apply() {
+    local w h x y
+    read -r w h x y <<< "$1"
+    hyprctl dispatch "function() hl.dispatch(hl.dsp.window.resize({ window = \"address:$addr\", x = $w, y = $h })); hl.dispatch(hl.dsp.window.move({ window = \"address:$addr\", x = $x, y = $y })) end" > /dev/null
+}
+
+# First image: the --start-at file, else the first file argument
+first=""; prev=""
+for a in "$@"; do
+    [ "$prev" = "--start-at" ] && { first=$a; break; }
+    [ -z "$first" ] && [ -f "$a" ] && first=$a
+    prev=$a
+done
+first=${first#file://}
+
+geom=()
+if [ -n "$first" ] && spot=$(place "$first" ""); then
+    read -r w h _ <<< "$spot"
+    geom=(--geometry "${w}x${h}")
+fi
+
+"$FEH" "${geom[@]}" "$@" &
+feh_pid=$!
+
+# Find feh's window, then follow its title changes
+addr=""
+for _ in $(seq 50); do
+    addr=$(hyprctl clients -j | jq -r --argjson p "$feh_pid" '.[] | select(.pid == $p) | .address' | head -1)
+    [ -n "$addr" ] && break
+    kill -0 "$feh_pid" 2>/dev/null || exit
+    sleep 0.1
+done
+
+if [ -n "$addr" ]; then
+    [ -n "$spot" ] && apply "$spot"
+    exec 3< <(socat -U - "UNIX-CONNECT:$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/.socket2.sock" 2>/dev/null)
+    socat_pid=$!
+    while IFS= read -r -u 3 line; do
+        case "$line" in "windowtitlev2>>${addr#0x},"*) ;; *) continue ;; esac
+        title=${line#*,}
+        file=$(sed -E 's/^feh \[[0-9]+ of [0-9]+\] - //' <<< "$title")
+        [ -f "$file" ] || continue
+        mon=$(hyprctl clients -j | jq -r --arg a "$addr" '.[] | select(.address == $a) | .monitor')
+        spot=$(place "$file" "$mon") && apply "$spot"
+    done &
+    watch_pid=$!
+fi
+
+wait "$feh_pid"
+kill $socat_pid $watch_pid 2>/dev/null
