@@ -385,6 +385,7 @@ hl.window_rule({
     size              = { "monitor_w*0.25", "monitor_h*0.25" },
     pin               = true,
     group             = "deny",
+    no_initial_focus  = true,
 })
 
 -- Steam
@@ -588,7 +589,7 @@ local function exec(cmd)
 end
 
 -- App Launcher
-bind("RETURN", exec(menu))
+bind("SPACE", exec(menu))
 
 -- Reload Hyprland
 bind("CTRL + R", exec("hyprctl reload"))
@@ -633,7 +634,7 @@ bind("SHIFT + ESCAPE", exec("uwsm stop"))
 bind("V", exec([[cliphist list | rofi -dmenu -display-columns 2 -show-icons -p "󰅇" | cliphist decode | wl-copy]]))
 
 -- Clipboard Manager (Images)
-bind("SHIFT + V", exec([[rofi -show  -modi ":~/.config/rofi/scripts/cliphist-images" -show-icons -display-columns 1 -theme ~/.config/rofi/themes/cliphist-images.rasi]]))
+bind("SHIFT + V", exec([[rofi -show images -modi "images:~/.config/rofi/scripts/cliphist-images" -show-icons -display-columns 1 -theme ~/.config/rofi/themes/cliphist-images.rasi]]))
 
 -- Emoji Picker - Win+. style
 bind("PERIOD", exec("rofimoji --action copy"))
@@ -652,7 +653,7 @@ bind("escape", exec("~/.config/hypr/scripts/close_special.sh"))
 bind("W",         hl.dsp.window.close())
 bind("E",         exec(fileManager))
 bind("SHIFT + E", exec(backupFileManager))
-bind("SPACE",     hl.dsp.window.float({ action = "toggle" }))
+bind("T",     hl.dsp.window.float({ action = "toggle" }))
 bind("P",         hl.dsp.window.pseudo()) -- dwindle
 bind("SHIFT + F", hl.dsp.window.fullscreen())
 
