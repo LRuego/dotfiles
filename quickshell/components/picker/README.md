@@ -1,0 +1,103 @@
+# Quickshell pickers
+
+The clipboard (`SUPER+V`) and emoji (`SUPER+.`) pickers, plus the window chrome they share with the launcher
+(`components/launcher/`). Same look and keys as the launcher: centered a quarter down the focused monitor, the search
+field always has focus, tab chips at the top right, key hints in the footer. They replace the rofi clipboard binds and
+hypremoji.
+
+## Files
+- `PickerWindow.qml`: the overlay window (layer namespace `layerName`, exclusive keyboard while `open`, fixed size with a
+  mask, 110 ms fade/scale, `FocusService` so clicking outside closes it) with the panel column and the preview card on
+  the right (`previewVisible`, `previewTitle`, `previewInfo`, `previewBody`). Used by `Launcher.qml` too.
+- `PickerSearch.qml`: glyph, text field and tab chips (`emoji: true` draws a chip with Noto Color Emoji).
+- `PickerFooter.qml`: key hints, plus a left text (the emoji picker's name bar). `PickerRule.qml`: the 1 px divider.
+- `ClipboardMenu.qml` + `services/ui/ClipboardService.qml`: clipboard picker, namespace `quickshell-clipboard`.
+- `EmojiPicker.qml` + `services/ui/EmojiService.qml`: emoji picker, namespace `quickshell-emoji`.
+
+All three windows are created once in `shell.qml`; opening only shows them.
+
+## Opening
+Hyprland binds `SUPER+V`, `SUPER+SHIFT+V` and `SUPER+.` to `hl.dsp.global("quickshell:clipboard" | "clipboardImages" | "emoji")`.
+`hypr/hyprland.lua` has a layer rule for both namespaces (blur, `ignore_alpha`, `no_anim`). IPC:
+```
+qs ipc call clipboard toggle | open | images | close
+qs ipc call emoji toggle | open | close
+qs ipc call emoji search "thumbs"   # opens with the query filled in
+```
+
+## Pasting
+Emoji: `Enter` copies, closes, and pastes into the window that had focus when the picker opened, as hypremoji did;
+`Shift+Enter` only copies. Clipboard is the other way round: `Enter` (and a click or `Ctrl+1…9`) only copies,
+`Shift+Enter` pastes. The paste:
+`HyprlandService.pasteInto()` waits 80 ms for the layer to go (keys sent while it holds the keyboard would go to it),
+then sends `hl.dsp.send_shortcut` Ctrl+V to that window, or Ctrl+Shift+V for `UserConfig.pasteShiftClasses` (ghostty,
+kitty, foot, Alacritty). The paste waits until `wl-copy` has exited, so big images are on the clipboard first.
+With no focused window (empty workspace) it only copies.
+
+A window only gets the clipboard while it has keyboard focus (Wayland), so pasting into an unfocused window sends the
+keys but not the text; that's why it pastes after focus is back on the window, not while the picker is open.
+
+## Clipboard
+Tabs **text · images · pinned** (`Ctrl+Tab`, `Alt+1/2/3`, or click). `SUPER+V` opens on text, `SUPER+SHIFT+V` on images.
+- History is `cliphist list` (run on every open, previews 400 characters wide), newest first. cliphist itself is fed by
+  the `wl-paste --watch cliphist store` lines in `hypr/hyprland.lua` (1000 items).
+- Text rows: link 󰌷, path , else 󰅍. cliphist's list folds newlines, so the preview card decodes the selected entry
+  (60 ms debounce, first 20000 bytes) and shows its first 40 lines with a line and character count.
+- Images: a 4-column grid of thumbnails, made by `scripts/clip_thumbs.sh` into `$XDG_RUNTIME_DIR/quickshell/clip-thumbs/`
+  (`<id>.png`, at most 480 px, ~100 ms each the first time, then reused until logout; ones gone from history are deleted).
+  The full images are 2 MiB 4K screenshots, so only thumbnails are kept. The preview card draws the thumbnail with the
+  type, size and dimensions.
+- Search: every word must appear in the entry (any case); order stays newest first. Images match on `image`, the
+  type, dimensions or size.
+- Pins (`p`, like clipse, or `Ctrl+S`): saved in `~/.local/state/quickshell/clipboard.json`, pinned images as files in
+  `~/.local/state/quickshell/clip-pins/`, so they outlive cliphist's 1000-item cap and `cliphist wipe`. History entries
+  that match a pin (same preview text, or the image it was pinned from) show the pin mark.
+- `d` (or `Ctrl+H`) deletes the entry from cliphist (and its pin); on the
+  pinned tab it unpins.
+
+## Emoji
+- Data: `assets/emoji.tsv` from `scripts/build_emoji.py`: Unicode's `emoji-test.txt` (order, groups, names) and
+  CLDR's English annotations (keywords), only what `NotoColorEmoji.ttf` can draw (its cmap and GSUB ligatures), skin
+  tones folded under their base. 1914 emoji, 313 with tones (Unicode 17, noto-fonts-emoji 2.051). Rerun after a font
+  or Unicode update; nothing is downloaded at runtime.
+- Grid of 10 columns, 7 rows visible, drawn with `Noto Color Emoji`. The footer shows the selected emoji's name and
+  keywords.
+- Tabs are categories (🕘 recent, smileys, people, animals, food, travel, activities, objects, symbols, flags). It opens
+  on recent once anything was used, else smileys. Typing searches every category (no chip is current then): name
+  equal, name start, a name word start, a keyword start, then name anywhere; every query word must start a word of the
+  name or keywords. Recent use breaks ties. Picking a category clears the query.
+- `t` on an emoji with skin tones lists the base and its five tones; `Enter` there picks one and remembers it for
+  that emoji (the grid then shows it); `Esc`/`t` goes back.
+- Emoji are copied with `wl-copy --sensitive`, so cliphist doesn't store them (it skips anything with
+  `CLIPBOARD_STATE=sensitive`); the picker's own recents are the emoji history.
+- Recents: last 20 uses per emoji, score Σ 0.5^(age in days / 7) like the launcher's apps, 60 shown. Saved with the
+  tones to `~/.local/state/quickshell/emoji.json`. `d` (or `Ctrl+H`) forgets one.
+
+## Keys
+Both pickers open in **navigation**: letters are commands and never reach the field (it shows "Tab to search" and its
+glyph is dimmed). `Tab` switches to **search**, where typing filters; `Tab` or `Esc` goes back to navigation and keeps
+the filter. The arrows, `Enter` and the `Ctrl`/`Alt` keys work in both.
+
+| Key | Clipboard | Emoji |
+|---|---|---|
+| `Tab` | search / back to navigation | search / back to navigation |
+| `j` `k` (`↓` `↑`, `Ctrl+J/K`, `Ctrl+N/P`) | move (a row in the grid) | move a row |
+| `h` `l` (`←` `→`) | move in the images grid | move |
+| `g` / `G` | first / last | first / last |
+| `H` / `L` (`Ctrl+Shift+Tab` / `Ctrl+Tab`) | previous / next tab | previous / next category |
+| `Enter` / `Shift+Enter` | copy only / paste | paste / copy only |
+| `Alt+1/2/3` | text / images / pinned | `Alt+1…9`, `Alt+0`: category (recent … symbols, flags) |
+| `Ctrl+1…9` | copy that item | paste that emoji |
+| `p` (`Ctrl+S`) | pin / unpin | |
+| `d`, `x`, `Delete` (`Ctrl+H`) | delete (unpin on pinned) | `d`: forget a recent one |
+| `t` | | skin tones / back |
+| `Ctrl+U` | clear the query | clear the query |
+| `Esc` | leave search, else close | back from tones, leave search, else close |
+
+In search, `Delete` only deletes the entry with the cursor at the end of the query, and `←` `→` move the text cursor
+on the text and pinned tabs.
+
+Hovering selects only when the mouse actually moves, as in the launcher.
+
+The old rofi clipboard script and theme (`rofi/scripts/cliphist-images`, `rofi/themes/cliphist-images.rasi`) are no
+longer bound but are left in place.

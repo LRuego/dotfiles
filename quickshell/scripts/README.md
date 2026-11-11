@@ -2,6 +2,36 @@
 
 Helper scripts used by Quickshell services. All scripts live in `scripts/` and are symlinked to `~/.config/quickshell/scripts/`. Services reference them via `Qt.resolvedUrl()` relative to the service file.
 
+## build_emoji.py
+
+Builds `assets/emoji.tsv` for the emoji picker (`services/ui/EmojiService.qml`). Run by hand after a Unicode or
+`noto-fonts-emoji` update; the table is committed and nothing is downloaded at runtime.
+
+**Behavior:**
+- Downloads Unicode's `emoji-test.txt` and CLDR's English annotations (cldr-json on GitHub)
+- Keeps fully-qualified emoji that `NotoColorEmoji.ttf` can draw (its cmap and GSUB ligatures, via fontTools)
+- Folds skin-tone variants under their base; drops mixed-tone sequences
+- Writes `emoji \t name \t keywords \t group \t five tone variants` per line
+
+**Dependencies:** `python-fonttools`, `noto-fonts-emoji`
+
+---
+
+## clip_thumbs.sh
+
+Thumbnails for the clipboard picker's images tab (`services/ui/ClipboardService.qml`).
+
+**Arguments:** `DIR` then cliphist image ids
+
+**Behavior:**
+- Makes `DIR/<id>.png` (fits 480x480) for each id that has none (`cliphist decode | magick -thumbnail`)
+- Prints each id once its thumbnail exists, so the grid fills in as they're made
+- Deletes thumbnails of ids not passed (gone from history)
+
+**Dependencies:** `cliphist`, `imagemagick`
+
+---
+
 ## fetch_holidays.sh
 
 Fetches and parses a holiday ICS calendar file for `CalendarService.qml`.

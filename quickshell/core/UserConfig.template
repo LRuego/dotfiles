@@ -42,4 +42,8 @@ Item {
     property var launcherRunTerminal:  ["ghostty", "--title=term-float", "--wait-after-command=true", "-e"]
     // Skipped by file search, on top of hidden folders and symlinks
     property var launcherFileExcludes: ["node_modules"]
+
+    // --- CLIPBOARD & EMOJI (SUPER+V, SUPER+.) ---
+    // Picking pastes with Ctrl+V; these window classes (terminals) get Ctrl+Shift+V instead
+    property var pasteShiftClasses: ["com.mitchellh.ghostty", "kitty", "foot", "Alacritty"]
 }

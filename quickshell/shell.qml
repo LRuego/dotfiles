@@ -9,6 +9,7 @@ import qs.components.base
 import qs.components.notifications
 import qs.components.menus
 import qs.components.launcher
+import qs.components.picker
 import qs.services.input
 import qs.services.system
 import qs.services.ui
@@ -35,6 +36,8 @@ ShellRoot {
 
     // Always created so SUPER+SPACE only has to show it
     Launcher {}
+    ClipboardMenu {}
+    EmojiPicker {}
 
     // Global Components
     ToolTip { id: globalTooltip }

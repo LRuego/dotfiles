@@ -216,6 +216,15 @@ hl.layer_rule({
     no_anim      = true,
 })
 
+-- Clipboard (SUPER+V) and emoji (SUPER+.) pickers: same look as the launcher
+hl.layer_rule({
+    name         = "quickshell-pickers-blur",
+    match        = { namespace = "^quickshell-(clipboard|emoji)$" },
+    blur         = true,
+    ignore_alpha = 0.5,
+    no_anim      = true,
+})
+
 -- Context menus (popups of the bar and of bar menus) are translucent like the notification center
 hl.layer_rule({
     name         = "quickshell-popups-blur",
@@ -638,14 +647,10 @@ bind("Q", exec(terminal))
 -- Exit
 bind("SHIFT + ESCAPE", exec("uwsm stop"))
 
--- Clipboard Manager (Text) - Win+V style
-bind("V", exec([[cliphist list | rofi -dmenu -display-columns 2 -show-icons -p "󰅇" | cliphist decode | wl-copy]]))
-
--- Clipboard Manager (Images)
-bind("SHIFT + V", exec([[rofi -show images -modi "images:~/.config/rofi/scripts/cliphist-images" -show-icons -display-columns 1 -theme ~/.config/rofi/themes/cliphist-images.rasi]]))
-
--- Emoji Picker - Win+. style
-bind("PERIOD", exec("rofimoji --action copy"))
+-- Clipboard and emoji pickers (Quickshell GlobalShortcuts in services/ui/ClipboardService.qml, EmojiService.qml)
+bind("V",         hl.dsp.global("quickshell:clipboard"))
+bind("SHIFT + V", hl.dsp.global("quickshell:clipboardImages"))
+bind("PERIOD",    hl.dsp.global("quickshell:emoji"))
 
 -- Color Picker (hyprpicker)
 bind("SHIFT + P", exec("hyprpicker -a"))

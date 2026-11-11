@@ -155,6 +155,25 @@ Item {
         Hyprland.dispatch(`hl.dsp.window.resize({ window = ${root._win(address)}, x = ${Number(width)}, y = ${Number(height)} })`);
     }
 
+    // --- PASTE ---
+    // Sends Ctrl+V (Ctrl+Shift+V for UserConfig.pasteShiftClasses) to a window once the picker's layer is gone;
+    // sent while it still holds the keyboard, the keys would go to the layer.
+    property string _pasteAddress: ""
+    property string _pasteMods:    ""
+
+    function pasteInto(address, windowClass) {
+        if (!address) return;
+        root._pasteAddress = address.startsWith("0x") ? address : "0x" + address;
+        root._pasteMods    = Array.from(UserConfig.pasteShiftClasses).some(c => c.toLowerCase() === (windowClass ?? "").toLowerCase()) ? "CTRL SHIFT" : "CTRL";
+        pasteDelay.restart();
+    }
+
+    Timer {
+        id:          pasteDelay
+        interval:    80
+        onTriggered: Hyprland.dispatch(`hl.dsp.send_shortcut({ mods = ${root.luaString(root._pasteMods)}, key = "V", window = ${root._win(root._pasteAddress)} })`)
+    }
+
     // Raw Lua dispatcher expression, e.g. 'hl.dsp.workspace.toggle_special("Discord")'.
     function dispatch(command) {
         Hyprland.dispatch(command);
