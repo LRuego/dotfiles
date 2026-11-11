@@ -1,0 +1,11 @@
+[Unit]
+Description=Update qalc exchange rates daily
+
+[Timer]
+OnCalendar=daily
+# Runs at the next login if the PC was off at midnight
+Persistent=true
+RandomizedDelaySec=30min
+
+[Install]
+WantedBy=timers.target

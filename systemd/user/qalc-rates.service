@@ -1,0 +1,12 @@
+[Unit]
+Description=Update qalc exchange rates (launcher currency conversion)
+After=network-online.target
+
+[Service]
+Type=oneshot
+# Downloads ECB/floatrates/currency-api rates into ~/.local/share/qalculate/; a failed run keeps the last saved rates
+ExecStart=/usr/bin/qalc -e -t "1 usd to eur"
+StandardInput=null
+TimeoutStartSec=60
+Restart=on-failure
+RestartSec=10min
