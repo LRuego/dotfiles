@@ -47,7 +47,7 @@ Run tab details:
 
 Files tab details:
 - Opened files and folders (`Enter`, and the folder for `Ctrl+Enter`) are recorded in `launcher.json` like apps: last 20 times each, 200 kept. Nothing else here records recent files (`recently-used.xbel` is mostly GTK-dialog folders; yazi, nvim and zathura don't write it). `Ctrl+H` forgets a recent one.
-- A preview card sits to the right of the panel while a file row is selected (60 ms debounce): the file name on top; images drawn scaled, the first 40 lines of a text file, or a folder's listing; type, size and date in a footer the height of the panel's. Binary files show only the info. The window is wide enough for the card on both sides so the panel stays centered; the mask only covers what's visible.
+- A preview card sits to the right of the panel while a file row is selected (60 ms debounce): the file name on top; images drawn scaled, a thumbnail for videos (`ffmpegthumbnailer`) and PDFs (first page, `pdftoppm`), the first 40 lines of a text file, or a folder's listing; type, size and date in a footer the height of the panel's. Binary files show only the info. Thumbnails come from the shared cache (`~/.cache/thumbnails/large`, named by the md5 of the file URI) when another app made one, else from `~/.cache/quickshell/launcher-thumbs/` (made on first preview, 5 s limit, remade when the file is newer). The window is wide enough for the card on both sides so the panel stays centered; the mask only covers what's visible.
 
 Exchange rates: qalc never downloads them on its own here (`auto_update_exchange_rates=-1`), and the package's bundled ones go stale. `systemd/user/qalc-rates.timer` runs `qalc -e` daily (`Persistent=true`), saving fresh rates to `~/.local/share/qalculate/` (ECB for the major currencies, floatrates/currency-api for the rest, Coinbase for BTC). A failed download keeps the last saved rates.
 
@@ -65,6 +65,7 @@ Hidden folders and symlinks are skipped on purpose: `~/.local`, `~/.cache` and `
 | `Ctrl+1…9` | activate that row |
 | `Tab` / `Shift+Tab` | show / leave the app's desktop actions ("New Window", …); `Tab` completes on the run tab |
 | `Ctrl+S` | pin / unpin |
+| `Ctrl+Shift+J/K` | move a pinned app down / up (pin order is the empty view's order) |
 | `Ctrl+H` | hide the app (see Hiding apps); forget the command (run tab), recent file (files tab) or past calculation |
 | `Ctrl+U` | clear the query |
 | `Esc` | back from actions, else close; clicking outside also closes |

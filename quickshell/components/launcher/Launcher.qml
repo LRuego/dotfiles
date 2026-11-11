@@ -81,6 +81,8 @@ PanelWindow {
             svc.setTab(svc.tabs[event.key - Qt.Key_1])
         } else if (ctrl && event.key >= Qt.Key_1 && event.key <= Qt.Key_9) {
             svc.activate(event.key - Qt.Key_1, false)
+        } else if (ctrl && shift && (event.key === Qt.Key_J || event.key === Qt.Key_K)) {
+            svc.movePinSelected(event.key === Qt.Key_J ? 1 : -1)
         } else if (ctrl && (event.key === Qt.Key_J || event.key === Qt.Key_N)) {
             svc.move(1)
         } else if (ctrl && (event.key === Qt.Key_K || event.key === Qt.Key_P)) {
@@ -128,7 +130,8 @@ PanelWindow {
         case "app":
             return [["↵", row.running ? "focus" : "open"], ["⇧↵", "new"]]
                 .concat(row.app.actions.length > 0 ? [["tab", "actions"]] : [])
-                .concat([["^s", row.pinned ? "unpin" : "pin"], ["^h", "hide"], ["esc", "close"]])
+                .concat([["^s", row.pinned ? "unpin" : "pin"]]).concat(row.pinned ? [["^⇧j/k", "move"]] : [])
+                .concat([["^h", "hide"], ["esc", "close"]])
         case "action": return [["↵", "run"], ["esc", "back"]]
         case "calc":   return [["↵", "copy"]].concat(row.history ? [["^h", "forget"]] : []).concat([["esc", "close"]])
         case "window": return [["↵", "focus"], ["esc", "close"]]
@@ -406,7 +409,7 @@ PanelWindow {
             Image {
                 visible:      LauncherService.previewImage
                 anchors.fill: parent
-                source:       LauncherService.previewImage && LauncherService.previewPath !== "" ? "file://" + LauncherService.previewPath : ""
+                source:       LauncherService.previewImage ? LauncherService.previewSource : ""
                 sourceSize.width:  root.previewWidth * 2
                 sourceSize.height: root.panelMaxHeight * 2
                 fillMode:     Image.PreserveAspectFit

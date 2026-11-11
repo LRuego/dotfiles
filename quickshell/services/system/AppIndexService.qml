@@ -113,6 +113,18 @@ Item {
         saveDelay.restart()
     }
 
+    // Moves a pin up (-1) or down (+1); returns false at either end.
+    function movePin(id, delta) {
+        let i = root.pins.indexOf(id)
+        let j = i + delta
+        if (i < 0 || j < 0 || j >= root.pins.length) return false
+        let next = root.pins.slice()
+        next.splice(j, 0, next.splice(i, 1)[0])
+        root.pins = next
+        saveDelay.restart()
+        return true
+    }
+
     // Pins first, then the most-used apps.
     function homeList(limit) {
         let now    = Date.now()

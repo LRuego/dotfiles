@@ -153,6 +153,13 @@ Item {
         if (row?.kind === "app") AppIndexService.togglePin(row.app.id)
     }
 
+    // Ctrl+Shift+J/K: reorders pins; the selection follows the row (pins lead the empty view in pin order).
+    function movePinSelected(delta) {
+        let row = root.rows[root.selected]
+        if (row?.kind !== "app" || !row.pinned) return
+        if (AppIndexService.movePin(row.app.id, delta) && root.query.trim() === "") root.selected += delta
+    }
+
     // Hides the app from every launcher (NoDisplay entry in ~/.local/share/applications); the row drops out once DesktopEntries rescans. `!hidden` undoes it.
     function hideSelected() {
         let row = root.rows[root.selected]
@@ -276,12 +283,27 @@ Item {
     }
 
     // --- FILE PREVIEW ---
-    // The selected file's type, size and date, plus its first lines (text) or a listing (folder); images draw from the path itself.
+    // The selected file's type, size and date, plus its first lines (text), a listing (folder) or a picture: images draw
+    // from the file itself, videos and PDFs from a thumbnail.
     property string previewPath:  ""
     property string previewType:  ""
     property string previewInfo:  ""
     property string previewText:  ""
-    readonly property bool previewImage: root.previewType.startsWith("image/")
+    property string previewThumb: ""
+    readonly property bool   previewImage:  root.previewType.startsWith("image/") || root.previewThumb !== ""
+    readonly property string previewSource: root.previewPath === "" ? ""
+                                          : root._fileUrl(root.previewThumb !== "" ? root.previewThumb : root.previewPath)
+
+    // Per segment, so names with # or % still load.
+    function _fileUrl(path) {
+        return "file://" + path.split("/").map(encodeURIComponent).join("/")
+    }
+
+    // Thumbnails: the shared freedesktop cache (named by the md5 of the file's URI) when another app made one, else the
+    // launcher's own cache, regenerated when the file is newer.
+    function _thumbName(path) {
+        return Qt.md5("file://" + encodeURI(path)) + ".png"
+    }
 
     readonly property string _previewTarget: {
         let row = root.rows[root.selected]
@@ -306,25 +328,35 @@ Item {
         previewProc.running = true
     }
 
-    // Lines: type, size, modified, then the body after "---". Binary files get no body.
+    // Lines: type, size, modified, thumbnail (videos, PDFs), then the body after "---". Binary files get no body.
     Process {
         id: previewProc
         property string path: ""
         command: ["sh", "-c",
-            'p="$1"; d=$(date -r "$p" "+%Y-%m-%d %H:%M" 2>/dev/null); ' +
-            'if [ -d "$p" ]; then echo folder; echo "$(ls -A -- "$p" 2>/dev/null | wc -l) items"; echo "$d"; echo ---; ' +
+            'p="$1"; shared="$2"; own="$3"; d=$(date -r "$p" "+%Y-%m-%d %H:%M" 2>/dev/null); ' +
+            'if [ -d "$p" ]; then echo folder; echo "$(ls -A -- "$p" 2>/dev/null | wc -l) items"; echo "$d"; echo; echo ---; ' +
             'ls -A -p --group-directories-first -- "$p" 2>/dev/null | head -n 40; exit; fi; ' +
-            'm=$(file -b --mime -- "$p"); echo "${m%%;*}"; du -h --apparent-size -- "$p" | cut -f1; echo "$d"; echo ---; ' +
+            'm=$(file -b --mime -- "$p"); t=""; ' +
+            'case "$m" in video/*|application/pdf*) ' +
+                'if [ -s "$shared" ]; then t="$shared"; ' +
+                'elif [ -s "$own" ] && [ "$own" -nt "$p" ]; then t="$own"; ' +
+                'else mkdir -p "${own%/*}"; case "$m" in ' +
+                    'video/*) timeout 5 ffmpegthumbnailer -i "$p" -o "$own" -s 512 -q 8 >/dev/null 2>&1;; ' +
+                    '*) timeout 5 pdftoppm -png -singlefile -scale-to 512 -f 1 -l 1 -- "$p" "${own%.png}" >/dev/null 2>&1;; esac; ' +
+                    '[ -s "$own" ] && t="$own"; fi;; esac; ' +
+            'echo "${m%%;*}"; du -h --apparent-size -- "$p" | cut -f1; echo "$d"; echo "$t"; echo ---; ' +
             'case "$m" in *charset=binary*) ;; *) head -c 4000 -- "$p" | head -n 40;; esac',
-            "sh", path]
+            "sh", path, root._home + "/.cache/thumbnails/large/" + root._thumbName(path),
+            root._home + "/.cache/quickshell/launcher-thumbs/" + root._thumbName(path)]
         stdout: StdioCollector {
             onStreamFinished: {
                 if (previewProc.path !== root._previewTarget) return
                 let lines = text.split("\n")
                 let cut   = lines.indexOf("---")
                 let head  = cut >= 0 ? lines.slice(0, cut) : lines
-                root.previewType = head[0] ?? ""
-                root.previewInfo = head.filter(l => l !== "").join("  ·  ")
+                root.previewType  = head[0] ?? ""
+                root.previewInfo  = head.slice(0, 3).filter(l => l !== "").join("  ·  ")
+                root.previewThumb = head[3] ?? ""
                 root.previewText = cut >= 0 ? lines.slice(cut + 1).join("\n").replace(/\s+$/, "") : ""
                 root.previewPath = previewProc.path
             }
