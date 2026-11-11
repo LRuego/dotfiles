@@ -31,9 +31,9 @@ Item {
     }
 
     // --- PIPEWIRE ---
-    // Binding fills node properties (media.class, media.name) and link states; unbound links read as Unlinked.
+    // Binding fills node properties (the ?? [] covers teardown on reload, when the lists read undefined) (media.class, media.name) and link states; unbound links read as Unlinked.
     PwObjectTracker {
-        objects: Pipewire.nodes.values.concat(Pipewire.linkGroups.values)
+        objects: (Pipewire.nodes?.values ?? []).concat(Pipewire.linkGroups?.values ?? [])
     }
 
     function _class(node) {
@@ -48,14 +48,14 @@ Item {
         return [...new Set(nodes.map(n => n.name || root._mediaName(n)).filter(s => s))].join(", ")
     }
 
-    readonly property var _activeLinks: Pipewire.linkGroups.values.filter(g => g?.state === PwLinkState.Active && g.source && g.target)
+    readonly property var _activeLinks: (Pipewire.linkGroups?.values ?? []).filter(g => g?.state === PwLinkState.Active && g.source && g.target)
 
     // An app's recording stream pulling from a mic (the old script's "Audio/Source is running").
     readonly property var _micLinks: root._activeLinks.filter(g =>
         ["Audio/Source", "Audio/Source/Virtual"].includes(root._class(g.source)) && root._class(g.target) === "Stream/Input/Audio")
 
     // xdg-desktop-portal-hyprland, gpu-screen-recorder or OBS capture nodes exist only while sharing.
-    readonly property var _shareNodes: Pipewire.nodes.values.filter(n => /^(xdph-streaming|gsr-default|game capture)/.test(root._mediaName(n)))
+    readonly property var _shareNodes: (Pipewire.nodes?.values ?? []).filter(n => /^(xdph-streaming|gsr-default|game capture)/.test(root._mediaName(n)))
 
     // Whatever is reading a share node (a browser, OBS), else the share node itself.
     function _shareApp() {
