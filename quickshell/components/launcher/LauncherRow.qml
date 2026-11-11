@@ -88,7 +88,7 @@ Item {
         anchors.right:      trailing.left
         anchors.rightMargin: 12
         anchors.baseline:   title.baseline
-        text:  root.row.kind === "calc" ? "= " + root.row.subtitle : (root.row.subtitle ?? "")
+        text:  root.row.subtitle ?? ""
         color: root.row.warn ? Theme.urgent : Theme.subtext
         elide: Text.ElideRight
         font.family:    Theme.fontFamily

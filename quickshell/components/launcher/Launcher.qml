@@ -100,13 +100,14 @@ PanelWindow {
         } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
             svc.activate(svc.selected, shift || ctrl)
         } else if (event.key === Qt.Key_Tab) {
-            if (svc.mode === "run")          svc.complete()
-            else if (svc.mode === "actions") svc.hideActions()
-            else                             svc.showActions()
+            if (svc.mode === "run")                                 svc.complete()
+            else if (["actions", "fileactions"].includes(svc.mode)) svc.hideActions()
+            else if (svc.mode === "files")                          svc.showFileActions()
+            else                                                    svc.showActions()
         } else if (event.key === Qt.Key_Backtab) {
             svc.hideActions()
         } else if (event.key === Qt.Key_Escape) {
-            svc.mode === "actions" ? svc.hideActions() : svc.hide()
+            ["actions", "fileactions"].includes(svc.mode) ? svc.hideActions() : svc.hide()
         } else {
             return
         }
@@ -133,6 +134,7 @@ PanelWindow {
                 .concat([["^s", row.pinned ? "unpin" : "pin"]]).concat(row.pinned ? [["^⇧j/k", "move"]] : [])
                 .concat([["^h", "hide"], ["esc", "close"]])
         case "action": return [["↵", "run"], ["esc", "back"]]
+        case "fileaction": return [["↵", "run"], ["esc", "back"]]
         case "calc":   return [["↵", "copy"]].concat(row.history ? [["^h", "forget"]] : []).concat([["esc", "close"]])
         case "window": return [["↵", "focus"], ["esc", "close"]]
         case "web":    return [["↵", "open in browser"], ["esc", "close"]]
@@ -141,7 +143,7 @@ PanelWindow {
         case "bangedit": return [["↵", "edit"], ["^h", "delete"], ["esc", "close"]]
         case "bangsave": return [["↵", "save"], ["esc", "close"]]
         case "file":
-            return [["↵", "open"], ["^↵", "open folder"]].concat(row.recent ? [["^h", "forget"]] : [])
+            return [["↵", "open"], ["^↵", "open folder"], ["tab", "actions"]].concat(row.recent ? [["^h", "forget"]] : [])
                 .concat([["^tab", "mode"], ["esc", "close"]])
         case "path":   return [["tab", "complete"], ["↵", "run with it"], ["⇧↵", "in terminal"], ["esc", "close"]]
         case "run":

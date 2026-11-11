@@ -19,7 +19,9 @@ Item {
         if (root.open) return
         Hyprland.refreshToplevels() // fills focusHistoryID, used to pick an app's latest window
         root.screenName = Hyprland.focusedMonitor?.name ?? ""
-        root.actionsApp = null
+        root.actionsApp     = null
+        root.fileActionsRow = null
+        root._whichCache    = {} // aliases or PATH may have changed since last time
         root.tab        = "apps"
         root.query      = ""
         root.selected   = 0
@@ -27,8 +29,9 @@ Item {
     }
 
     function hide() {
-        root.open       = false
-        root.actionsApp = null
+        root.open           = false
+        root.actionsApp     = null
+        root.fileActionsRow = null
     }
 
     function toggle() {
@@ -65,7 +68,8 @@ Item {
     }
 
     function setTab(name) {
-        root.actionsApp = null
+        root.actionsApp     = null
+        root.fileActionsRow = null
         root.tab        = name
         root.selected   = 0
     }
@@ -74,7 +78,7 @@ Item {
     property string query:    ""
     property int    selected: 0
 
-    readonly property string mode: root.actionsApp ? "actions" : root._modeFor(root.tab, root.query)
+    readonly property string mode: root.actionsApp ? "actions" : root.fileActionsRow ? "fileactions" : root._modeFor(root.tab, root.query)
 
     // Called directly from the change handlers too: `mode` may not have updated yet when they run.
     function _modeFor(tab, q) {
@@ -144,8 +148,96 @@ Item {
     }
 
     function hideActions() {
-        root.actionsApp = null
-        root.selected   = 0
+        root.actionsApp     = null
+        root.fileActionsRow = null
+        root.selected       = 0
+    }
+
+    // --- FILE ACTIONS ---
+    // Tab on a file: copy its path or the file itself, show it in yazi, open a terminal there, or open it with any app
+    // registered for its type (gio mime; the default first), launched with gtk-launch. Browsers collapse into one row for
+    // the default browser (xdg-settings), opened like web results through launcherBrowser.
+    property var    fileActionsRow: null
+    property var    openWith:       [] // desktop ids
+    property string defaultBrowser: "" // desktop id
+    property string openWithFor:    ""
+
+    function showFileActions() {
+        let row = root.rows[root.selected]
+        if (row?.kind !== "file") return
+        root.openWith       = []
+        root.openWithFor    = ""
+        root.fileActionsRow = row
+        root.selected       = 0
+        mimeProc.path       = row.path
+        mimeProc.running    = true
+    }
+
+    // Line 1: the mime type; then gio's "Default application for ...: id" and "Registered applications:" list.
+    Process {
+        id: mimeProc
+        property string path: ""
+        command: ["sh", "-c", 'xdg-settings get default-web-browser 2>/dev/null | sed "s/^/Browser: /"; ' +
+                              'm=$(xdg-mime query filetype "$1" 2>/dev/null); [ -d "$1" ] && m=inode/directory; echo "$m"; gio mime "$m" 2>/dev/null',
+                  "sh", path]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                let lines = text.split("\n")
+                let def   = (lines.find(l => l.startsWith("Default application")) ?? "").split(": ")[1] ?? ""
+                let reg   = []
+                let inReg = false
+                for (let l of lines) {
+                    if (/^\S/.test(l)) inReg = l.startsWith("Registered applications")
+                    else if (inReg && l.trim() !== "") reg.push(l.trim())
+                }
+                let ids = (def !== "" ? [def] : []).concat(reg.filter(id => id !== def))
+                root.defaultBrowser = ((lines.find(l => l.startsWith("Browser: ")) ?? "").slice(9)).replace(/\.desktop$/, "")
+                root.openWith    = ids.map(id => id.replace(/\.desktop$/, ""))
+                root.openWithFor = mimeProc.path
+            }
+        }
+    }
+
+    function _fileActionRows() {
+        let f    = root.fileActionsRow
+        let rows = [
+            { key: "fa:path",  kind: "fileaction", act: "path",  title: "Copy path",  subtitle: f.path, glyph: "󰆏" },
+            { key: "fa:file",  kind: "fileaction", act: "file",  title: "Copy file",  subtitle: "paste into a file manager or browser", glyph: "󰈡" },
+            { key: "fa:yazi",  kind: "fileaction", act: "yazi",  title: f.isDir ? "Open in yazi" : "Show in yazi", subtitle: "", glyph: "󰉖" },
+            { key: "fa:term",  kind: "fileaction", act: "term",  title: "Terminal here", subtitle: f.dir, glyph: "" }
+        ]
+        if (root.openWithFor !== f.path) return rows
+        let ids = []
+        for (let id of root.openWith) {
+            let browser = Array.from(DesktopEntries.byId(id)?.categories ?? []).includes("WebBrowser")
+            let use     = browser && root.defaultBrowser !== "" ? root.defaultBrowser : id
+            if (!ids.some(x => x.id === use)) ids.push({ id: use, browser: browser })
+        }
+        return rows.concat(ids.map((x, i) => {
+            let entry = DesktopEntries.byId(x.id)
+            return { key: "fa:with:" + x.id, kind: "fileaction", act: "with", appId: x.id, browser: x.browser,
+                     title: `Open with ${entry?.name ?? x.id}`, subtitle: i === 0 ? "default" : x.browser ? "default browser" : "",
+                     icon: entry?.icon ?? "", glyph: "󰈡" }
+        }))
+    }
+
+    function _fileAction(row) {
+        let f = root.fileActionsRow
+        switch (row.act) {
+        case "path": UtilService.copyToClipboard(f.path); break
+        case "file":
+            Quickshell.execDetached(["sh", "-c", 'printf "%s\\n" "$1" | wl-copy --type text/uri-list', "sh", root._fileUrl(f.path)])
+            break
+        case "yazi": Quickshell.execDetached(Array.from(UserConfig.launcherTerminal).concat(["yazi", f.path])); break
+        case "term": Quickshell.execDetached([Array.from(UserConfig.launcherTerminal)[0], "--working-directory=" + f.dir]); break
+        case "with": {
+            let browser = Array.from(UserConfig.launcherBrowser)
+            if (row.browser && browser.length > 0) Quickshell.execDetached(browser.concat([root._fileUrl(f.path)]))
+            else                                   Quickshell.execDetached(["gtk-launch", row.appId, f.path])
+            break
+        }
+        }
+        if (["yazi", "with"].includes(row.act)) AppIndexService.recordFile(f.path, f.isDir)
     }
 
     function togglePinSelected() {
@@ -168,12 +260,30 @@ Item {
     }
 
     // --- CALCULATOR ---
-    property string calcResult: ""
-    property string calcFor:    ""
+    // Each answer is { result, sign: "=" or "≈", reading: how qalc read the input }. qalc reads a bare c as the speed of light
+    // and f as femto, so c/f after a number or after to/in also get a temperature reading (°C/°F); it's shown, first,
+    // only when its result really is a temperature.
+    property var    calcMain: null
+    property var    calcTemp: null
+    property string calcFor:  ""
 
     // A leading `=` only lists past results, so it's dropped before qalc sees the text.
     function _calcExpr(q) {
         return q.trim().replace(/^=\s*/, "")
+    }
+
+    function _tempExpr(expr) {
+        let t = expr.replace(/(\d\s*|\b(?:to|in)\s+)([cf])\b/gi, (m, pre, u) => pre + "°" + u.toUpperCase())
+        return t !== expr ? t : ""
+    }
+
+    // qalc's last line: "<reading> = <result>" (or ≈); a bare echo of the input means it found nothing to do.
+    function _parseCalc(line, expr) {
+        line = (line ?? "").trim()
+        let m = line.match(/^(.*?)\s(=|≈)\s(.*)$/)
+        if (!m) return line === "" || line === expr ? null : { result: line, sign: "=", reading: expr }
+        if (m[3] === expr || m[3] === m[1]) return null
+        return { result: m[3], sign: m[2], reading: m[1] }
     }
 
     Timer {
@@ -187,16 +297,20 @@ Item {
         }
     }
 
+    // One line per reading: the input, then (if any) its temperature version.
     Process {
         id: calcProc
         property string expr: ""
-        command: ["qalc", "-t", "--", expr]
+        command: ["sh", "-c", 'qalc -- "$1" 2>/dev/null | tail -n 1; [ -n "$2" ] && qalc -- "$2" 2>/dev/null | tail -n 1',
+                  "sh", expr, root._tempExpr(expr)]
         stdout: StdioCollector {
             onStreamFinished: {
-                let lines  = text.trim().split("\n")
-                let result = lines[lines.length - 1].trim()
-                root.calcFor    = calcProc.expr
-                root.calcResult = result !== calcProc.expr ? result : ""
+                let lines = text.split("\n")
+                let temp  = root._tempExpr(calcProc.expr)
+                let alt   = temp !== "" ? root._parseCalc(lines[1], temp) : null
+                root.calcMain = root._parseCalc(lines[0], calcProc.expr)
+                root.calcTemp = alt && alt.result.includes("°") ? Object.assign(alt, { expr: temp }) : null
+                root.calcFor  = calcProc.expr
                 // The query moved on while qalc ran.
                 if (root.mode === "calc" && root._calcExpr(root.query) !== calcProc.expr) calcDelay.restart()
             }
@@ -307,7 +421,9 @@ Item {
 
     readonly property string _previewTarget: {
         let row = root.rows[root.selected]
-        return root.open === true && row?.kind === "file" ? row.path : "" // strict: open reads undefined during reload
+        if (root.open !== true) return "" // strict: open reads undefined during reload
+        if (root.fileActionsRow) return root.fileActionsRow.path // keep the preview while choosing an action
+        return row?.kind === "file" ? row.path : ""
     }
 
     on_PreviewTargetChanged: previewDelay.restart()
@@ -372,8 +488,12 @@ Item {
     // --- RUN ---
     // Commands run in interactive zsh (`-i` loads ~/.zshrc, ~75 ms) so aliases and functions work.
     // Only the first word is looked up (whence: aliases, functions, PATH), so a typo shows "not found" before Enter.
-    property string whichFor: ""
-    property bool   whichOk:  true
+    // One interactive zsh answers every lookup while the run tab is open (a new zsh per word cost ~28% of a core while
+    // typing); answers are cached until the launcher closes.
+    property string whichFor:    ""
+    property bool   whichOk:     true
+    property var    _whichCache: ({})
+    property string _whichAsk:   ""
 
     function _firstWord(q) {
         return q.trim().split(/\s+/)[0]
@@ -384,20 +504,52 @@ Item {
         interval:    60
         onTriggered: {
             let word = root._firstWord(root.query)
-            if (word === "" || whichProc.running) return
-            whichProc.word    = word
-            whichProc.running = true
+            if (word === "") return
+            if (word in root._whichCache) {
+                root.whichFor = word
+                root.whichOk  = root._whichCache[word]
+                return
+            }
+            root._whichAsk = word
+            if (whichShell.ready) whichShell.write(word + "\n")
         }
     }
 
+    // Interactive zsh ignores SIGTERM, so it's stopped by closing its stdin: read hits EOF and the loop ends.
+    readonly property bool _wantWhich: root.open === true && root.tab === "run"
+    on_WantWhichChanged: {
+        if (root._wantWhich) {
+            whichShell.stdinEnabled = true
+            whichShell.running      = true
+        } else {
+            whichShell.stdinEnabled = false
+        }
+    }
+
+    // Lines are "1 word" / "0 word"; anything else (output from ~/.zshrc) is ignored.
     Process {
-        id: whichProc
-        property string word: ""
-        command: ["zsh", "-ic", 'whence -- "$1" >/dev/null', "zsh", word]
-        onExited: (code) => {
-            root.whichFor = whichProc.word
-            root.whichOk  = code === 0
-            if (root.mode === "run" && root._firstWord(root.query) !== whichProc.word) whichDelay.restart()
+        id: whichShell
+        property bool ready: false
+        stdinEnabled: true
+        command: ["zsh", "-ic", 'while IFS= read -r w; do if whence -- "$w" >/dev/null 2>&1; then print -r -- "1 $w"; else print -r -- "0 $w"; fi; done']
+        onStarted: {
+            ready = true
+            if (root._whichAsk !== "") write(root._whichAsk + "\n")
+            if (!root._wantWhich) stdinEnabled = false // closed again before zsh came up
+        }
+        onRunningChanged: if (!running) ready = false
+        stdout: SplitParser {
+            onRead: line => {
+                if (!/^[01] /.test(line)) return
+                let word = line.slice(2)
+                let next = Object.assign({}, root._whichCache)
+                next[word] = line[0] === "1"
+                root._whichCache = next
+                if (word === root._firstWord(root.query)) {
+                    root.whichFor = word
+                    root.whichOk  = next[word]
+                }
+            }
         }
     }
 
@@ -418,7 +570,7 @@ Item {
         let row = root.rows[root.selected]
         if (row?.kind === "run" && row.history) AppIndexService.forgetCommand(row.cmd)
         if (row?.kind === "file" && row.recent)  AppIndexService.forgetFile(row.path)
-        if (row?.kind === "calc" && row.history) AppIndexService.forgetCalc(row.subtitle)
+        if (row?.kind === "calc" && row.history) AppIndexService.forgetCalc(row.expr)
         if (row?.kind === "bangedit")            AppIndexService.removeBang(row.bangKey, UserConfig.launcherBangs)
     }
 
@@ -720,6 +872,8 @@ Item {
     readonly property var rows: {
         let q = root.query.trim()
 
+        if (root.mode === "fileactions") return root._fileActionRows()
+
         if (root.mode === "actions") {
             let app = root.actionsApp
             return Array.from(app.actions).map((a, i) => ({ key: "action:" + i, kind: "action", title: a.name,
@@ -753,11 +907,15 @@ Item {
         let out = []
         if (root.mode === "calc") {
             let expr = root._calcExpr(q)
-            let live = root.calcResult !== "" && root.calcFor === expr
-            if (live) out.push({ key: "calc", kind: "calc", title: root.calcResult, subtitle: root.calcFor, glyph: "󰃬" })
+            let fresh = root.calcFor === expr
+            let live  = fresh && root.calcMain !== null
+            if (fresh && root.calcTemp) out.push({ key: "calc:temp", kind: "calc", title: root.calcTemp.result, glyph: "󰔏",
+                                                   subtitle: `${root.calcTemp.sign} ${root.calcTemp.reading}`, expr: root.calcTemp.expr })
+            if (live) out.push({ key: "calc", kind: "calc", title: root.calcMain.result, glyph: "󰃬",
+                                 subtitle: `${root.calcMain.sign} ${root.calcMain.reading}`, expr: expr })
             let past = AppIndexService.calcList(expr, q.startsWith("=") ? 50 : 5).filter(c => !live || c.expr !== expr)
-            out = out.concat(past.map(c => ({ key: "calchist:" + c.expr, kind: "calc", title: c.result, subtitle: c.expr,
-                                              glyph: "󰋚", history: true })))
+            out = out.concat(past.map(c => ({ key: "calchist:" + c.expr, kind: "calc", title: c.result, subtitle: "= " + c.expr,
+                                              expr: c.expr, glyph: "󰋚", history: true })))
             if (q.startsWith("=")) return out.length > 0 ? out : [root._hint("No calculator history yet", "enter on a result copies and saves it")]
         }
         out = out.concat(root._appAndWindowRows(q))
@@ -797,7 +955,10 @@ Item {
             break
         case "calc":
             UtilService.copyToClipboard(row.title)
-            AppIndexService.recordCalc(row.subtitle, row.title)
+            AppIndexService.recordCalc(row.expr, row.title)
+            break
+        case "fileaction":
+            root._fileAction(row)
             break
         case "window":
             root._focusAfterHide(row.address)
