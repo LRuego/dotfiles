@@ -2,6 +2,7 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Bluetooth
 import qs.core
 import qs.components.base
 import qs.services.network
@@ -87,6 +88,18 @@ Menu {
                 // Connected reads as "always hovered" — one less state for the eye to learn.
                 active: modelData.connected
 
+                // "Connecting" cycles 0-3 dots while the PC is still trying to connect.
+                readonly property bool connecting: modelData.state === BluetoothDeviceState.Connecting
+                property int dots: 0
+                onConnectingChanged: dots = 0
+
+                Timer {
+                    interval: 400
+                    repeat:   true
+                    running:  deviceItem.connecting && root.visible
+                    onTriggered: deviceItem.dots = (deviceItem.dots + 1) % 4
+                }
+
                 onClicked: (button) => {
                     if (button === Qt.LeftButton) {
                         if (modelData.connected) {
@@ -154,8 +167,11 @@ Menu {
                                 id: statusText
                                 anchors.left:           parent.left
                                 anchors.verticalCenter: parent.verticalCenter
-                                text:  deviceItem.active ? "Connected" : "Not Connected"
-                                color: deviceItem.active ? Theme.success : Theme.subtext
+                                text:  deviceItem.active ? "Connected"
+                                     : deviceItem.connecting ? "Connecting" + ".".repeat(deviceItem.dots)
+                                     : "Not Connected"
+                                color: deviceItem.active ? Theme.success
+                                     : deviceItem.connecting ? ThemeState.accent : Theme.subtext
                                 font.family: Theme.fontFamilyAlt
                                 font.pixelSize: Theme.fontSizeSmall
                                 elide: Text.ElideRight
