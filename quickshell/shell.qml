@@ -8,6 +8,7 @@ import qs.components.bar
 import qs.components.base
 import qs.components.notifications
 import qs.components.menus
+import qs.components.launcher
 import qs.services.input
 import qs.services.system
 import qs.services.ui
@@ -31,6 +32,9 @@ ShellRoot {
         active:          NotificationService.centerVisible
         sourceComponent: NotificationCenter {}
     }
+
+    // Always created so SUPER+SPACE only has to show it
+    Launcher {}
 
     // Global Components
     ToolTip { id: globalTooltip }

@@ -32,7 +32,6 @@ hl.monitor({ output = "HDMI-A-1", mode = "1920x1080", position = "1920x0", scale
 local terminal          = "ghostty"
 local fileManager       = "ghostty -e yazi"
 local backupFileManager = "nemo"
-local menu              = "rofi -show drun"
 
 
 -------------------
@@ -206,6 +205,15 @@ hl.layer_rule({
     match        = { namespace = "notifications-center" },
     blur         = true,
     ignore_alpha = 0.5,
+})
+
+-- Launcher (SUPER+SPACE): QML runs its own open animation
+hl.layer_rule({
+    name         = "quickshell-launcher-blur",
+    match        = { namespace = "^quickshell-launcher$" },
+    blur         = true,
+    ignore_alpha = 0.5,
+    no_anim      = true,
 })
 
 -- Context menus (popups of the bar and of bar menus) are translucent like the notification center
@@ -588,8 +596,8 @@ local function exec(cmd)
     return hl.dsp.exec_cmd(cmd)
 end
 
--- App Launcher
-bind("SPACE", exec(menu))
+-- App Launcher (Quickshell GlobalShortcut in services/ui/LauncherService.qml)
+bind("SPACE", hl.dsp.global("quickshell:launcher"))
 
 -- Reload Hyprland
 bind("CTRL + R", exec("hyprctl reload"))

@@ -8,7 +8,7 @@ Personal configuration files for my Arch Linux workstation.
 *   **WM:** Hyprland
 *   **Terminal:** Ghostty + Zsh + Starship
 *   **Editor:** Neovim (LazyVim-based custom config)
-*   **Launcher:** Rofi
+*   **Launcher:** Quickshell launcher (`SUPER+SPACE`); Rofi still handles clipboard and emoji
 *   **File Manager:** Yazi, with Nemo as an optional GUI
 *   **Shell/UI:** Quickshell (Bar, Menus, Notifications)
 *   **Theme:** Customized [Tokyo Night](https://github.com/folke/tokyonight.nvim)
@@ -20,6 +20,11 @@ Built with a custom QML-based shell for high-performance and deep system integra
 *   **"Peek" & "Focus" UX:** Holding `L_ALT` (via a custom `InputService`) expands the bar to reveal hidden modules (GPU, VRAM) and secondary metrics like temperatures.
 *   **Dynamic UI Expansion:** Modules like `SystemResources` and `Volume` physically expand their width to reveal more info when hovered or in Peek Mode.
 *   **Advanced Input Handling:** Bypassing Wayland limitations by reading `/dev/input` directly via `evtest`, enabling global Tap, Hold, and Double-tap gestures.
+
+### 🔎 Launcher
+*   **Spotlight-style search:** `SUPER+SPACE` opens a centered launcher on the focused monitor. Apps are matched with `fzf` and ranked by how often and how recently you use them; pinned apps lead the empty view.
+*   **Running apps:** Enter focuses an app's existing window; Shift+Enter starts a new one.
+*   **More than apps:** typing a number runs `qalc` (math, units, currency) and `!yt`/`!aw`/… bangs search the web. `Ctrl+Tab` switches to the **run** tab (shell commands, with history) and the **files** tab (`fd` under home). Details in `quickshell/components/launcher/README.md`.
 
 ### 🎮 Gaming Mode Sync
 *   **Automatic Trigger:** Detection of Feral GameMode (`gamemoded`) via `GamemodeService`.
@@ -41,7 +46,7 @@ Built with a custom QML-based shell for high-performance and deep system integra
 *   `hypr/`: Hyprland configuration, keybindings, and custom scripts.
     *   `hyprsplit/`: Per-monitor workspaces.
 *   `quickshell/`: Programmable QML environment handling the status bar, system menus, tooltips, and notification daemon.
-*   `rofi/`: Application launcher and clipboard manager themes.
+*   `rofi/`: Clipboard manager themes (and the old app launcher theme).
 *   `nvim/`: Neovim Lua configuration.
 *   `ghostty/`: Terminal emulator config.
 *   `.zshrc`: Shell configuration.

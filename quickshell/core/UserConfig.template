@@ -1,40 +1,45 @@
 // core/UserConfig.template
-// Copy this file to UserConfig.qml and fill in your values before running.
+// Copy to UserConfig.qml (gitignored) and fill in your values.
 pragma Singleton
 import QtQuick
 import Quickshell
 
 Item {
-    // Holiday calendar ICS URL from Google Calendar
-    // How to get yours:
-    // 1. Go to https://calendar.google.com
-    // 2. On the left sidebar, find "Other calendars" and click the + button
-    // 3. Browse "Browse calendars of interest" → Holidays → select your country
-    // 4. Go to Settings → click your holiday calendar → scroll to "Integrate calendar"
-    // 5. Copy the "Secret address in iCal format" or "Public address in iCal format"
-    // 6. Paste it below
+    readonly property string home: Quickshell.env("HOME")
+
+    // --- CALENDAR ---
+    // Holiday ICS: Google Calendar → Settings → the holiday calendar → Integrate calendar → public iCal address.
     property string holidayCalendarUrl: ""
+    property int    firstDayOfWeek:     0 // 0 = Sunday, 1 = Monday
 
-    // First day of week: 0 = Sunday, 1 = Monday
-    property int firstDayOfWeek: 0
-
-    // Weather — city name is resolved to coordinates automatically on startup
-    // Examples: "New York", "Los Angeles", "London", "Tokyo"
-    property string city: "New York"
-
-    // Temperature unit: "celsius" or "fahrenheit"
-    property string temperatureUnit: "fahrenheit"
-
-    // The Tower — automation daemon (Auto-Run, Auto-Gem) and the apps the launcher opens
+    // --- THE TOWER ---
+    // towerd comes from ~/Agents/towersuite (its README, "Used by Quickshell"); the menu opens Rend and Helium next to the game.
     property string towerService:        "towerd.service"
-    property string towerDaemon:         Quickshell.env("HOME") + "/Agents/towersuite/towerd/towerd.py"
+    property string towerDaemon:         home + "/Agents/towersuite/towerd/towerd.py"
     property string towerStatusFile:     Quickshell.env("XDG_RUNTIME_DIR") + "/towersuite/towerd/status.json"
     property string towerPackage:        "com.TechTreeGames.TheTower"
-    property string towerRendPath:       Quickshell.env("HOME") + "/Applications/RendAppLatest.AppImage"
-    property string towerHeliumLauncher: Quickshell.env("HOME") + "/.config/hypr/scripts/helium-safe-launch"
+    property string towerRendPath:       home + "/Applications/RendAppLatest.AppImage"
+    property string towerHeliumLauncher: home + "/.config/hypr/scripts/helium-safe-launch"
     property string towerHeliumProfile:  "Profile 1"
+    property int    towerWaydroidWidth:  450 // the layout fix restores it; Auto-Run's retry_button.png is matched at this size
+    property int    towerWorkspace:      5
 
-    // Waydroid tile width (fix layout restores it; Auto-Run's retry_button.png is matched at this size)
-    property int towerWaydroidWidth:  450
-    property int towerWorkspace:      5    // the launcher and layout fix always put the apps here
+    // --- LAUNCHER (SUPER+SPACE) ---
+    // Default bangs; `!bangs` in the launcher edits them (saved in ~/.local/state/quickshell/launcher.json). %s = search text.
+    property string launcherSearchUrl: "https://www.google.com/search?q=%s"
+    property var launcherBangs: ({
+        g:   { name: "Google",    url: "https://www.google.com/search?q=%s" },
+        yt:  { name: "YouTube",   url: "https://www.youtube.com/results?search_query=%s" },
+        gh:  { name: "GitHub",    url: "https://github.com/search?q=%s" },
+        aw:  { name: "Arch Wiki", url: "https://wiki.archlinux.org/index.php?search=%s" },
+        aur: { name: "AUR",       url: "https://aur.archlinux.org/packages?K=%s" },
+        w:   { name: "Wikipedia", url: "https://en.wikipedia.org/w/index.php?search=%s" }
+    })
+    // Browser for web results ([] = xdg-open); Helium's Default profile, since xdg-open picks the last-used one
+    property var launcherBrowser:      [home + "/.config/hypr/scripts/helium-safe-launch", "--profile-directory=Default"]
+    // Terminal for Terminal=true apps, and for the run tab's Shift+Enter (floated by hypr's term-float rule)
+    property var launcherTerminal:     ["ghostty", "-e"]
+    property var launcherRunTerminal:  ["ghostty", "--title=term-float", "--wait-after-command=true", "-e"]
+    // Skipped by file search, on top of hidden folders and symlinks
+    property var launcherFileExcludes: ["node_modules"]
 }
