@@ -307,7 +307,7 @@ Item {
 
     readonly property string _previewTarget: {
         let row = root.rows[root.selected]
-        return root.open && row?.kind === "file" ? row.path : ""
+        return root.open === true && row?.kind === "file" ? row.path : "" // strict: open reads undefined during reload
     }
 
     on_PreviewTargetChanged: previewDelay.restart()

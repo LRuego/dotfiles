@@ -70,9 +70,12 @@ Item {
     }
 
     // Exact name, then name prefix, then word-start prefix, then the rest; frecency then fzf order inside each.
+    // fzf also matches scattered letters across genericName and keywords ("nvim" in LibreOffice Draw's
+    // "drawiNg Vector dIagraM"), so a hit that isn't a name match must have every query word as-is in that text.
     function _rank(query, indexes) {
-        let q   = query.trim().toLowerCase()
-        let now = Date.now()
+        let q     = query.trim().toLowerCase()
+        let words = q.split(/\s+/)
+        let now   = Date.now()
         return indexes.map((i, order) => {
             let app  = root.apps[i]
             let name = app.name.toLowerCase()
@@ -81,8 +84,20 @@ Item {
                      : name.split(/[\s\-_.]+/).some(w => w.startsWith(q)) ? 2
                      : 3
             return { app: app, tier: tier, score: root._score(app.id, now), order: order }
-        }).sort((a, b) => a.tier - b.tier || b.score - a.score || a.order - b.order)
+        }).filter(r => r.tier < 3 || root._isSubsequence(q.replace(/\s+/g, ""), r.app.name.toLowerCase())
+                                   || words.every(w => root._extraText(r.app).includes(w)))
+          .sort((a, b) => a.tier - b.tier || b.score - a.score || a.order - b.order)
           .map(r => r.app)
+    }
+
+    function _isSubsequence(q, text) {
+        let i = 0
+        for (let c of text) if (c === q[i]) i++
+        return i === q.length
+    }
+
+    function _extraText(app) {
+        return `${app.genericName ?? ""} ${Array.from(app.keywords).join(" ")}`.toLowerCase()
     }
 
     // --- FRECENCY & PINS ---
