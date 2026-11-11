@@ -4,6 +4,8 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
+// CPU, RAM, GPU and VRAM use and temperatures, read straight from /proc and sysfs once a second (no processes;
+// the old system_resources.sh spawned ~10 per tick, ~1.6% of a core).
 Item {
     id: root
 
@@ -17,79 +19,79 @@ Item {
     property int  cpuTemp:          0
     property int  gpuTemp:          0
 
-    // --- CPU STATE ---
-    property var lastCpu: ({ total: 0, idle: 0 })
-
-    // --- DYNAMIC PATHS ---
+    // --- PATHS ---
+    // Found once at startup: k10temp / amdgpu hwmon sensors and the amdgpu card's device folder.
     property string cpuTempPath: ""
     property string gpuTempPath: ""
-    property string _scriptPath: Qt.resolvedUrl("../../scripts/system_resources.sh").toString().replace("file://", "")
-    Component.onCompleted: findPathsProcess.running = true
+    property string gpuDevice:   ""
 
-    // --- PATH DISCOVERY ---
     Process {
-        id: findPathsProcess
-        command: ["bash", "-c", "for h in /sys/class/hwmon/hwmon*; do name=$(cat $h/name); if [ \"$name\" == \"k10temp\" ]; then echo \"CPU:$h/temp1_input\"; elif [ \"$name\" == \"amdgpu\" ]; then echo \"GPU:$h/temp1_input\"; fi; done"]
+        running: true
+        command: ["sh", "-c",
+            'for h in /sys/class/hwmon/hwmon*; do case $(cat "$h/name") in k10temp) echo "CPU:$h/temp1_input";; amdgpu) echo "GPU:$h/temp1_input";; esac; done; ' +
+            'for c in /sys/class/drm/card1/device /sys/class/drm/card0/device; do [ -e "$c/gpu_busy_percent" ] && { echo "DEV:$c"; break; }; done']
         stdout: SplitParser {
             onRead: line => {
                 if (line.startsWith("CPU:")) root.cpuTempPath = line.substring(4).trim()
                 if (line.startsWith("GPU:")) root.gpuTempPath = line.substring(4).trim()
+                if (line.startsWith("DEV:")) root.gpuDevice   = line.substring(4).trim()
             }
         }
-        onRunningChanged: {
-            if (!running) refreshTimer.running = true
-        }
+        onExited: refreshTimer.running = true
     }
 
-    // --- STATS PROCESS ---
-    Process {
-        id: statsProcess
-        command: ["bash", root._scriptPath, root.cpuTempPath, root.gpuTempPath]
-        stdout: SplitParser {
-            onRead: data => {
-                let lines = data.split("\n")
-                for (let line of lines) {
-                    let trimmed = line.trim()
+    // --- FILES ---
+    // blockLoading makes text() valid right after reload(); these are tiny kernel files.
+    function _read(file) {
+        if (file.path === "") return ""
+        file.reload()
+        return file.text()
+    }
 
-                    if (trimmed.startsWith("cpu")) {
-                        let parts   = trimmed.split(/\s+/).filter(s => s.length > 0)
-                        let user    = parseInt(parts[1])
-                        let nice    = parseInt(parts[2])
-                        let system  = parseInt(parts[3])
-                        let idle    = parseInt(parts[4])
-                        let iowait  = parseInt(parts[5])
-                        let irq     = parseInt(parts[6])
-                        let softirq = parseInt(parts[7])
-                        let steal   = parseInt(parts[8]) || 0
+    FileView { id: procStat; path: "/proc/stat"; blockLoading: true; printErrors: false }
+    FileView { id: memInfo; path: "/proc/meminfo"; blockLoading: true; printErrors: false }
+    FileView { id: gpuBusy; path: root.gpuDevice !== "" ? root.gpuDevice + "/gpu_busy_percent" : ""; blockLoading: true; printErrors: false }
+    FileView { id: vramUsed; path: root.gpuDevice !== "" ? root.gpuDevice + "/mem_info_vram_used" : ""; blockLoading: true; printErrors: false }
+    FileView { id: vramTotal; path: root.gpuDevice !== "" ? root.gpuDevice + "/mem_info_vram_total" : ""; blockLoading: true; printErrors: false }
+    FileView { id: cpuTempF; path: root.cpuTempPath; blockLoading: true; printErrors: false }
+    FileView { id: gpuTempF; path: root.gpuTempPath; blockLoading: true; printErrors: false }
 
-                        let currentIdle  = idle + iowait
-                        let currentTotal = user + nice + system + idle + iowait + irq + softirq + steal
+    // --- CPU STATE ---
+    property var lastCpu: ({ total: 0, idle: 0 })
 
-                        if (root.lastCpu.total !== 0) {
-                            let totalDiff = currentTotal - root.lastCpu.total
-                            let idleDiff  = currentIdle - root.lastCpu.idle
-                            if (totalDiff > 0)
-                                root.cpuUsage = Math.round(100 * (totalDiff - idleDiff) / totalDiff)
-                        }
-                        root.lastCpu = { total: currentTotal, idle: currentIdle }
-
-                    } else if (trimmed.startsWith("STATS:")) {
-                        try {
-                            let json = JSON.parse(trimmed.substring(6))
-                            root.memUsagePercent  = json.mem
-                            root.memUsageGiB      = Math.round((json.mu / 1024 / 1024 / 1024) * 10) / 10
-                            root.gpuUsage         = json.gpu
-                            root.cpuTemp          = Math.round(json.ct / 1000)
-                            root.gpuTemp          = Math.round(json.gt / 1000)
-                            if (json.vrt > 0) {
-                                root.vramUsagePercent = Math.round((json.vru / json.vrt) * 100)
-                                root.vramUsageGiB     = Math.round((json.vru / 1024 / 1024 / 1024) * 10) / 10
-                            }
-                        } catch (e) {}
-                    }
-                }
-            }
+    function _refresh() {
+        // /proc/stat "cpu" line: user nice system idle iowait irq softirq steal
+        let cpu = root._read(procStat).split("\n")[0].trim().split(/\s+/).slice(1, 9).map(n => parseInt(n) || 0)
+        if (cpu.length >= 8) {
+            let idle  = cpu[3] + cpu[4]
+            let total = cpu.reduce((a, b) => a + b, 0)
+            let dt    = total - root.lastCpu.total
+            if (root.lastCpu.total !== 0 && dt > 0) root.cpuUsage = Math.round(100 * (dt - (idle - root.lastCpu.idle)) / dt)
+            root.lastCpu = { total: total, idle: idle }
         }
+
+        // Used = MemTotal - MemAvailable, like free(1).
+        let mem = {}
+        for (let line of root._read(memInfo).split("\n")) {
+            let m = line.match(/^(\w+):\s+(\d+)/)
+            if (m) mem[m[1]] = parseInt(m[2]) * 1024
+        }
+        if (mem.MemTotal > 0) {
+            let used = mem.MemTotal - mem.MemAvailable
+            root.memUsagePercent = Math.floor(used / mem.MemTotal * 100)
+            root.memUsageGiB     = Math.round(used / 1024 ** 3 * 10) / 10
+        }
+
+        root.gpuUsage = parseInt(root._read(gpuBusy)) || 0
+        let vu = parseInt(root._read(vramUsed)) || 0
+        let vt = parseInt(root._read(vramTotal)) || 0
+        if (vt > 0) {
+            root.vramUsagePercent = Math.round(vu / vt * 100)
+            root.vramUsageGiB     = Math.round(vu / 1024 ** 3 * 10) / 10
+        }
+
+        root.cpuTemp = Math.round((parseInt(root._read(cpuTempF)) || 0) / 1000)
+        root.gpuTemp = Math.round((parseInt(root._read(gpuTempF)) || 0) / 1000)
     }
 
     // --- REFRESH TIMER ---
@@ -99,6 +101,15 @@ Item {
         running:          false
         repeat:           true
         triggeredOnStart: true
-        onTriggered:      statsProcess.running = true
+        onTriggered:      root._refresh()
+    }
+
+    // For checks: `qs ipc call resources status` prints the current values.
+    IpcHandler {
+        target: "resources"
+        function status(): string {
+            return JSON.stringify({ cpu: root.cpuUsage, mem: root.memUsagePercent, memGiB: root.memUsageGiB, gpu: root.gpuUsage,
+                                    vram: root.vramUsagePercent, vramGiB: root.vramUsageGiB, cpuTemp: root.cpuTemp, gpuTemp: root.gpuTemp })
+        }
     }
 }

@@ -20,38 +20,6 @@ Fetches and parses a holiday ICS calendar file for `CalendarService.qml`.
 
 ---
 
-## system_resources.sh
-
-Collects CPU, memory, GPU, and VRAM stats for `ResourceService.qml`.
-
-**Arguments:**
-1. `CPU_TEMP_PATH` — sysfs path to CPU temperature (e.g. `/sys/class/hwmon/hwmon2/temp1_input`)
-2. `GPU_TEMP_PATH` — sysfs path to GPU temperature
-
-**Output:**
-- Line 1: raw `cpu` line from `/proc/stat` for CPU usage delta calculation
-- Line 2: `STATS:{...}` JSON with `mem`, `mu`, `gpu`, `vru`, `vrt`, `ct`, `gt` fields
-
-**Runs every:** 1 second via `ResourceService` timer
-
----
-
-## privacy_dots.sh
-
-Detects active microphone, camera, location, and screen sharing usage for `PrivacyService.qml`.
-
-**Arguments:** None
-
-**Output:** JSON with `text`, `tooltip`, and `class` fields. Class string includes `mic-on`, `cam-on`, `loc-on`, `scr-on` flags based on active state.
-
-**Dependencies:** `pipewire` (`pw-dump`), `jq`, `fuser`, `gdbus`
-
-**Runs every:** 2 seconds via `PrivacyService` timer
-
-**Credit:** Based on [privacy-dots](https://github.com/alvaniss/privacy-dots) by alvaniss
-
----
-
 ## taildrop_notify.sh
 
 Watches for incoming Tailscale file transfers and sends desktop notifications. Runs as a persistent systemd user service.
