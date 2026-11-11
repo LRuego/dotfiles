@@ -47,7 +47,6 @@ Built with a custom QML-based shell for high-performance and deep system integra
 *   `hypr/`: Hyprland configuration, keybindings, and custom scripts.
     *   `hyprsplit/`: Per-monitor workspaces.
 *   `quickshell/`: Programmable QML environment handling the status bar, system menus, tooltips, and notification daemon.
-*   `rofi/`: Clipboard manager themes (and the old app launcher theme).
 *   `nvim/`: Neovim Lua configuration.
 *   `ghostty/`: Terminal emulator config.
 *   `.zshrc`: Shell configuration.

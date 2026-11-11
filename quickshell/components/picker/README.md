@@ -99,5 +99,4 @@ on the text and pinned tabs.
 
 Hovering selects only when the mouse actually moves, as in the launcher.
 
-The old rofi clipboard script and theme (`rofi/scripts/cliphist-images`, `rofi/themes/cliphist-images.rasi`) are no
-longer bound but are left in place.
+The rofi config these replaced (clipboard scripts, themes, the old launcher theme) is kept on the `rofi-legacy` branch.
