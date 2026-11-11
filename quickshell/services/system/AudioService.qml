@@ -19,7 +19,7 @@ Item {
     // headset connecting mid-session) stuck on the old node until the whole
     // quickshell process restarts.
     PwObjectTracker {
-        objects: Pipewire.nodes.values
+        objects: Pipewire.nodes?.values ?? [] // ?? []: reads undefined during teardown on reload
     }
 
     // --- PUBLIC API ---
@@ -35,7 +35,7 @@ Item {
         return node?.properties?.["media.class"] ?? ""
     }
 
-    readonly property var _audioNodes: Pipewire.nodes.values.filter(n => n && n.audio)
+    readonly property var _audioNodes: (Pipewire.nodes?.values ?? []).filter(n => n && n.audio)
     readonly property var outputs:   _audioNodes.filter(n => !n.isStream && root.mediaClass(n).startsWith("Audio/Sink"))
     readonly property var inputs:    _audioNodes.filter(n => !n.isStream && root.mediaClass(n).startsWith("Audio/Source"))
     readonly property var playback:  _audioNodes.filter(n => n.isStream && root.mediaClass(n) === "Stream/Output/Audio")
