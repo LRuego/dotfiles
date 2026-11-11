@@ -1,71 +1,31 @@
 // components/launcher/Launcher.qml
 import QtQuick
 import Quickshell
-import Quickshell.Wayland
 import qs.core
+import qs.components.picker
 import qs.services.ui
 
 // Created once at shell start; opening only shows it, so nothing is built on SUPER+SPACE.
-PanelWindow {
+PickerWindow {
     id: root
 
     // --- STYLE ---
-    readonly property int panelWidth:   640
-    readonly property int searchHeight: 52
-    readonly property int rowHeight:    44
-    readonly property int iconSize:     28
-    readonly property int textSize:     Theme.fontSize
-    readonly property int maxRows:      8
-    readonly property int listPadding:  6
-    readonly property int footerHeight: 30
-    readonly property int previewWidth: 360
-    readonly property int previewGap:   10
+    readonly property int rowHeight:   44
+    readonly property int iconSize:    28
+    readonly property int textSize:    Theme.fontSize
+    readonly property int maxRows:     8
+    readonly property int listPadding: 6
 
-    // --- WINDOW CONFIG ---
-    WlrLayershell.layer:         WlrLayer.Overlay
-    WlrLayershell.namespace:     "quickshell-launcher"
-    WlrLayershell.keyboardFocus: LauncherService.open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
-    exclusionMode:               ExclusionMode.Ignore
+    open:           LauncherService.open
+    screenName:     LauncherService.screenName
+    layerName:      "quickshell-launcher"
+    panelWidth:     640
+    panelMaxHeight: 52 + root.maxRows * root.rowHeight + root.listPadding * 2 + root.footerHeight + 4
 
-    screen: Array.from(Quickshell.screens).find(s => s.name === LauncherService.screenName) ?? Quickshell.screens[0]
-
-    // Only the top is anchored, so the layer is centered horizontally.
-    anchors.top: true
-    margins.top: Math.round((root.screen?.height ?? 1080) * 0.25)
-
-    // Fixed size so the surface never resizes; the panel grows downward inside it and the mask passes clicks through.
-    // Room for the preview on both sides keeps the panel centered.
-    readonly property int panelMaxHeight: root.searchHeight + root.maxRows * root.rowHeight + root.listPadding * 2 + root.footerHeight + 4
-    implicitWidth:  root.panelWidth + 2 * (root.previewGap + root.previewWidth)
-    implicitHeight: root.panelMaxHeight
-    mask: Region {
-        item: panel
-        Region { item: preview.visible ? preview : null }
-    }
-    color:          "transparent"
-    visible:        LauncherService.open
-
-    // --- FOCUS ---
-    signal dismissed()
     onDismissed: LauncherService.hide()
-
-    Timer {
-        id:          focusDelay
-        interval:    50
-        onTriggered: FocusService.registerMenu(root)
-    }
-
-    onVisibleChanged: {
-        if (visible) {
-            input.text = ""
-            input.forceActiveFocus()
-            root._lastMouse = Qt.point(-1, -1)
-            openAnim.restart()
-            focusDelay.start()
-        } else {
-            focusDelay.stop()
-            FocusService.unregisterMenu(root)
-        }
+    onShown: {
+        search.focusField()
+        root._lastMouse = Qt.point(-1, -1)
     }
 
     // --- KEYS ---
@@ -92,7 +52,7 @@ PanelWindow {
         } else if (ctrl && event.key === Qt.Key_H) {
             svc.rows[svc.selected]?.kind === "app" ? svc.hideSelected() : svc.forgetSelected()
         } else if (ctrl && event.key === Qt.Key_U) {
-            input.text = ""
+            LauncherService.query = ""
         } else if (event.key === Qt.Key_Down) {
             svc.move(1)
         } else if (event.key === Qt.Key_Up) {
@@ -154,312 +114,95 @@ PanelWindow {
         }
     }
 
-    // --- OPEN ANIMATION ---
-    ParallelAnimation {
-        id: openAnim
-        NumberAnimation { target: panel; property: "opacity"; from: 0;    to: 1; duration: 110; easing.type: Easing.OutCubic }
-        NumberAnimation { target: panel; property: "scale";   from: 0.97; to: 1; duration: 110; easing.type: Easing.OutCubic }
+    // --- PANEL ---
+    PickerSearch {
+        id:          search
+        placeholder: ({ apps: "Search apps", run: "Run a command", files: "Search files" })[LauncherService.tab]
+        query:       LauncherService.query
+        currentTab:  LauncherService.tab
+        // Inside apps the current tab names what the query turned into (calc, web).
+        tabs: LauncherService.tabs.map(t => ({
+            key:   t,
+            label: t === LauncherService.tab && ["calc", "web", "hidden", "bangs"].includes(LauncherService.mode) ? LauncherService.mode : t
+        }))
+        onEdited:     (text) => LauncherService.query = text
+        onKeyPressed: (event) => root.handleKey(event)
+        onTabClicked: (key) => LauncherService.setTab(key)
     }
 
-    // --- PANEL ---
-    Rectangle {
-        id:     panel
-        x:      root.previewGap + root.previewWidth
-        width:  root.panelWidth
-        height: content.implicitHeight + 2
-        transformOrigin: Item.Top
+    PickerRule {}
 
-        color:        Qt.rgba(Theme.base.r, Theme.base.g, Theme.base.b, 0.8)
-        radius:       Theme.cornerRadius
-        border.color: ThemeState.border
-        border.width: 1
+    // --- RESULTS ---
+    Item {
+        width:  parent.width
+        height: list.height + root.listPadding * 2
 
-        Column {
-            id: content
-            x:     1
-            y:     1
-            width: parent.width - 2
+        ListView {
+            id:     list
+            y:      root.listPadding
+            width:  parent.width
+            height: Math.min(count, root.maxRows) * root.rowHeight
+            clip:   true
+            interactive:     count > root.maxRows
+            boundsBehavior:  Flickable.StopAtBounds
+            currentIndex:    LauncherService.selected
+            highlightMoveDuration: 0
+            onCurrentIndexChanged: positionViewAtIndex(currentIndex, ListView.Contain)
 
-            // --- SEARCH ---
-            Item {
-                width:  parent.width
-                height: root.searchHeight
-
-                Text {
-                    id:             searchGlyph
-                    x:              20
-                    anchors.verticalCenter: parent.verticalCenter
-                    text:           "󰍉"
-                    color:          ThemeState.accent
-                    font.family:    Theme.fontFamily
-                    font.pixelSize: 20
-                }
-
-                TextInput {
-                    id: input
-                    anchors.left:           searchGlyph.right
-                    anchors.leftMargin:     14
-                    anchors.right:          tabStrip.left
-                    anchors.rightMargin:    12
-                    anchors.verticalCenter: parent.verticalCenter
-                    clip:           true
-                    color:          ThemeState.text
-                    selectionColor: ThemeState.hover
-                    selectedTextColor: ThemeState.text
-                    font.family:    Theme.fontFamily
-                    font.pixelSize: Theme.fontSizeLarge
-
-                    onTextChanged:   if (LauncherService.query !== text) LauncherService.query = text
-                    Keys.onPressed: (event) => root.handleKey(event)
-
-                    Text {
-                        visible:        input.text === ""
-                        text:           ({ apps: "Search apps", run: "Run a command", files: "Search files" })[LauncherService.tab]
-                        color:          Theme.subtext
-                        opacity:        0.6
-                        font:           input.font
-                    }
-                }
-
-                // The query is also changed from the service (choosing a bang), so mirror it back.
-                Connections {
-                    target: LauncherService
-                    function onQueryChanged() {
-                        if (input.text === LauncherService.query) return
-                        input.text           = LauncherService.query
-                        input.cursorPosition = input.text.length
-                    }
-                }
-
-                // Ctrl+Tab cycles these; inside apps the current one names what the query turned into (calc, web).
-                Row {
-                    id:      tabStrip
-                    anchors.right:          parent.right
-                    anchors.rightMargin:    14
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: 2
-
-                    Repeater {
-                        model: LauncherService.tabs
-
-                        Rectangle {
-                            id: tabChip
-                            required property string modelData
-                            readonly property bool current: modelData === LauncherService.tab
-                            width:  tabText.implicitWidth + 16
-                            height: 20
-                            radius: 10
-                            color:  current ? ThemeState.hover : "transparent"
-
-                            Text {
-                                id:               tabText
-                                anchors.centerIn: parent
-                                text: tabChip.current && ["calc", "web", "hidden", "bangs"].includes(LauncherService.mode) ? LauncherService.mode : tabChip.modelData
-                                color:            tabChip.current ? ThemeState.accent : Theme.subtext
-                                opacity:          tabChip.current ? 1 : 0.6
-                                font.family:      Theme.fontFamily
-                                font.pixelSize:   Theme.fontSizeTiny
-                            }
-
-                            MouseArea {
-                                anchors.fill: parent
-                                cursorShape:  Qt.PointingHandCursor
-                                onClicked:    LauncherService.setTab(tabChip.modelData)
-                            }
-                        }
-                    }
-                }
+            model: ScriptModel {
+                values:     LauncherService.rows
+                objectProp: "key"
             }
 
-            Rectangle {
-                width:  parent.width
-                height: 1
-                color:  ThemeState.border
-            }
-
-            // --- RESULTS ---
-            Item {
-                width:  parent.width
-                height: list.height + root.listPadding * 2
-
-                ListView {
-                    id:     list
-                    y:      root.listPadding
-                    width:  parent.width
-                    height: Math.min(count, root.maxRows) * root.rowHeight
-                    clip:   true
-                    interactive:     count > root.maxRows
-                    boundsBehavior:  Flickable.StopAtBounds
-                    currentIndex:    LauncherService.selected
-                    highlightMoveDuration: 0
-                    onCurrentIndexChanged: positionViewAtIndex(currentIndex, ListView.Contain)
-
-                    model: ScriptModel {
-                        values:     LauncherService.rows
-                        objectProp: "key"
-                    }
-
-                    delegate: LauncherRow {
-                        required property var modelData
-                        required property int index
-                        width:    ListView.view.width
-                        height:   root.rowHeight
-                        row:      modelData
-                        selected: index === LauncherService.selected
-                        iconSize: root.iconSize
-                        textSize: root.textSize
-                        onHoveredAt: (pos) => root.rowHovered(index, pos)
-                        onClicked:   LauncherService.activate(index, false)
-                    }
-                }
-            }
-
-            Rectangle {
-                width:  parent.width
-                height: 1
-                color:  ThemeState.border
-            }
-
-            // --- FOOTER ---
-            Item {
-                width:  parent.width
-                height: root.footerHeight
-
-                Row {
-                    anchors.right:          parent.right
-                    anchors.rightMargin:    20
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: 16
-
-                    Repeater {
-                        model: root.hints
-
-                        Row {
-                            required property var modelData
-                            spacing: 5
-
-                            Text {
-                                text:           modelData[0]
-                                color:          ThemeState.text
-                                font.family:    Theme.fontFamily
-                                font.pixelSize: Theme.fontSizeTiny
-                                font.bold:      true
-                            }
-
-                            Text {
-                                text:           modelData[1]
-                                color:          Theme.subtext
-                                font.family:    Theme.fontFamily
-                                font.pixelSize: Theme.fontSizeTiny
-                            }
-                        }
-                    }
-                }
+            delegate: LauncherRow {
+                required property var modelData
+                required property int index
+                width:    ListView.view.width
+                height:   root.rowHeight
+                row:      modelData
+                selected: index === LauncherService.selected
+                iconSize: root.iconSize
+                textSize: root.textSize
+                onHoveredAt: (pos) => root.rowHovered(index, pos)
+                onClicked:   LauncherService.activate(index, false)
             }
         }
+    }
+
+    PickerRule {}
+
+    PickerFooter {
+        height: root.footerHeight
+        hints:  root.hints
     }
 
     // --- PREVIEW ---
     // Beside the panel while a file row is selected: image, first lines of text, or a folder listing.
-    Rectangle {
-        id:      preview
-        visible: LauncherService.previewPath !== "" && LauncherService._previewTarget === LauncherService.previewPath
-        x:       panel.x + panel.width + root.previewGap
-        width:   root.previewWidth
-        height:  Math.max(panel.height, 240)
-        opacity: panel.opacity
-        clip:    true
-
-        color:        panel.color
-        radius:       Theme.cornerRadius
-        border.color: ThemeState.border
-        border.width: 1
-
-        Column {
-            id:      previewHeader
-            x:       14
-            y:       12
-            width:   parent.width - 28
-            spacing: 3
-
-            Text {
-                width:          parent.width
-                text:           LauncherService.previewPath.slice(LauncherService.previewPath.lastIndexOf("/") + 1)
-                color:          ThemeState.text
-                elide:          Text.ElideMiddle
-                font.family:    Theme.fontFamily
-                font.pixelSize: root.textSize
-                font.bold:      true
-            }
-
+    previewVisible: LauncherService.previewPath !== "" && LauncherService._previewTarget === LauncherService.previewPath
+    previewTitle:   LauncherService.previewPath.slice(LauncherService.previewPath.lastIndexOf("/") + 1)
+    previewInfo:    LauncherService.previewInfo
+    previewBody: [
+        Image {
+            visible:      LauncherService.previewImage
+            anchors.fill: parent
+            source:       LauncherService.previewImage ? LauncherService.previewSource : ""
+            sourceSize.width:  root.previewWidth * 2
+            sourceSize.height: root.panelMaxHeight * 2
+            fillMode:     Image.PreserveAspectFit
+            asynchronous: true
+            cache:        false
+        },
+        Text {
+            visible:        !LauncherService.previewImage
+            anchors.fill:   parent
+            clip:           true
+            text:           LauncherService.previewText !== "" ? LauncherService.previewText : "No preview"
+            textFormat:     Text.PlainText
+            color:          LauncherService.previewText !== "" ? ThemeState.text : Theme.subtext
+            opacity:        LauncherService.previewText !== "" ? 0.85 : 0.6
+            font.family:    Theme.fontFamily
+            font.pixelSize: Theme.fontSizeTiny
+            lineHeight:     1.15
         }
-
-        Rectangle {
-            id:     previewRule
-            y:      previewHeader.y + previewHeader.height + 10
-            width:  parent.width
-            height: 1
-            color:  ThemeState.border
-        }
-
-        Item {
-            x:      14
-            y:      previewRule.y + 11
-            width:  parent.width - 28
-            height: previewFooter.y - y - 11
-
-            Image {
-                visible:      LauncherService.previewImage
-                anchors.fill: parent
-                source:       LauncherService.previewImage ? LauncherService.previewSource : ""
-                sourceSize.width:  root.previewWidth * 2
-                sourceSize.height: root.panelMaxHeight * 2
-                fillMode:     Image.PreserveAspectFit
-                asynchronous: true
-                cache:        false
-            }
-
-            Text {
-                visible:        !LauncherService.previewImage
-                anchors.fill:   parent
-                clip:           true
-                text:           LauncherService.previewText !== "" ? LauncherService.previewText : "No preview"
-                textFormat:     Text.PlainText
-                color:          LauncherService.previewText !== "" ? ThemeState.text : Theme.subtext
-                opacity:        LauncherService.previewText !== "" ? 0.85 : 0.6
-                font.family:    Theme.fontFamily
-                font.pixelSize: Theme.fontSizeTiny
-                lineHeight:     1.15
-            }
-        }
-
-        // Same height and look as the panel's footer.
-        Rectangle {
-            y:      previewFooter.y - 1
-            width:  parent.width
-            height: 1
-            color:  ThemeState.border
-        }
-
-        Item {
-            id:     previewFooter
-            y:      parent.height - root.footerHeight - 1
-            width:  parent.width
-            height: root.footerHeight
-
-            Text {
-                anchors.right:          parent.right
-                anchors.rightMargin:    20
-                anchors.left:           parent.left
-                anchors.leftMargin:     20
-                anchors.verticalCenter: parent.verticalCenter
-                horizontalAlignment:    Text.AlignRight
-                text:           LauncherService.previewInfo
-                color:          Theme.subtext
-                elide:          Text.ElideLeft
-                font.family:    Theme.fontFamily
-                font.pixelSize: Theme.fontSizeTiny
-            }
-        }
-    }
+    ]
 }

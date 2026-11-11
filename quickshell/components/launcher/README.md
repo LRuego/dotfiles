@@ -5,7 +5,7 @@ Spotlight-style launcher on `SUPER+SPACE`, replacing `rofi -show drun`. Opens ce
 ## Architecture
 
 ### Files
-- `Launcher.qml` — the window (overlay layer, namespace `quickshell-launcher`), search field, result list, footer hints and key handling. Created once in `shell.qml` and only shown/hidden, so opening never builds QML.
+- `Launcher.qml` — the window (overlay layer, namespace `quickshell-launcher`), search field, result list, footer hints and key handling. Created once in `shell.qml` and only shown/hidden, so opening never builds QML. The window, search row, footer and preview card come from `components/picker/` (`PickerWindow`, `PickerSearch`, `PickerFooter`), shared with the clipboard and emoji pickers.
 - `LauncherRow.qml` — one result row: icon (theme icon or Nerd Font glyph), title, dimmed subtitle, pin mark, running dot.
 - `services/ui/LauncherService.qml` — open state, tab, query, providers, merged `rows`, selection and activation. Holds the `GlobalShortcut` and the `launcher` IPC target.
 - `services/system/AppIndexService.qml` — the app list from `DesktopEntries`, fzf search, ranking, frecency and pins, run-mode command history, running-window lookup.
