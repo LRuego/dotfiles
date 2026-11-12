@@ -48,6 +48,12 @@ PanelWindow {
         fadeAnim.start()
     }
 
+    // The Loader destroys the center on close; drop it from the focus grab so no dead window holds it
+    Component.onDestruction: {
+        focusDelay.stop()
+        FocusService.unregisterMenu(root)
+    }
+
     mask: Region { item: panel }
 
     // --- OPEN ANIMATIONS ---
