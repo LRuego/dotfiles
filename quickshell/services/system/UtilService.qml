@@ -9,7 +9,7 @@ Item {
     Process {
         id:      clipProc
         property string pending: ""
-        command: ["wl-copy", pending]
+        command: ["wl-copy", "--", pending]
     }
 
     function copyToClipboard(text) {

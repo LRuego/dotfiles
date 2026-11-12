@@ -82,19 +82,13 @@ Item {
         if (root.source?.audio) root.source.audio.muted = !root.source.audio.muted
     }
 
-    function adjustVolume(isUp) {
-        if (!root.sink?.audio) return
-        let current = root.sink.audio.volume
-        let step = 0.10 
-        let next = isUp ? Math.min(1.0, current + step) : Math.max(0.0, current - step)
-        root.sink.audio.volume = next
-    }
+    function adjustVolume(isUp)    { root._step(root.sink, isUp) }
+    function adjustMicVolume(isUp) { root._step(root.source, isUp) }
 
-    function adjustMicVolume(isUp) {
-        if (!root.source?.audio) return
-        let current = root.source.audio.volume
-        let step = 0.10 
-        let next = isUp ? Math.min(1.0, current + step) : Math.max(0.0, current - step)
-        root.source.audio.volume = next
+    // 10% per step, kept within 0-100%
+    function _step(node, isUp) {
+        if (!node?.audio) return
+        let v = node.audio.volume + (isUp ? 0.10 : -0.10)
+        node.audio.volume = Math.max(0.0, Math.min(1.0, v))
     }
 }

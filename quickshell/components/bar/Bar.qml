@@ -51,6 +51,7 @@ PanelWindow {
         WindowTitle {
             anchors.horizontalCenter: parent.horizontalCenter
             height:   parent.height
+            screen:   root.modelData
             textSize: root.textSize
             textFont: root.textFont
         }

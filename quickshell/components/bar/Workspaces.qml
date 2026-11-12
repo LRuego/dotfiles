@@ -88,8 +88,6 @@ Module {
         width: visible ? (shapeRow.width + (root.enclosed ? 24 : 0)) : 0
         height: parent.height
 
-        property real gliderX: 0
-        property real gliderWidth: 0
 
         MouseArea {
             anchors.fill: parent

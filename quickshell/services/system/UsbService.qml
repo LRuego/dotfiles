@@ -10,6 +10,36 @@ Item {
 
     property var peripherals: []
     property var storageDevices: []
+    // Disks with an eject in progress: name → true
+    property var ejecting: ({})
+
+    // The first query of each kind only records the starting state, so boot doesn't notify every device.
+    property bool _usbReady:     false
+    property bool _storageReady: false
+
+    // One notification per thing the user does:
+    // a drive shows only its storage notification, and the removal an eject causes is silent.
+    // Ports that have carried a drive (their plain hardware notifications are covered by the storage ones)
+    property var _storagePorts: ({})
+    // Disks and ports being ejected by us: their removal is expected (key → expiry in ms)
+    property var _ejected: ({})
+    // New devices wait briefly, since a drive's storage shows up about a second after its USB device
+    property var _pendingAdds: []
+
+    Timer {
+        id: addSettle
+        interval: 2500
+        onTriggered: {
+            for (let d of root._pendingAdds)
+                if (!root._storagePorts[d.key] && root.peripherals.some(p => p.key === d.key))
+                    NotificationService.notify("Hardware Connected", d.name + " (port " + d.key + ")", "dialog-information", undefined, undefined, true)
+            root._pendingAdds = []
+        }
+    }
+
+    function _expected(key) {
+        return key !== "" && root._ejected[key] !== undefined && Date.now() < root._ejected[key]
+    }
 
     // --- TIMERS FOR DEBOUNCING UDEV EVENTS ---
     Timer {
@@ -35,115 +65,208 @@ Item {
                 if (data.includes("usb")) refreshUsbTimer.restart()
             }
         }
+        onExited: (code) => {
+            console.log("[UsbService] udevadm monitor exited with code " + code + ", restarting...")
+            udevRestartTimer.start()
+        }
+    }
+
+    Timer {
+        id: udevRestartTimer
+        interval: 3000
+        onTriggered: udevMonitor.running = true
     }
 
     // --- QUERIES ---
+    // One "sysfs-dir|product" line per device, so identical devices stay distinct. The sysfs dir (e.g. 1-5) is bus-port.
     Process {
         id: usbQuery
-        property var tempList: []
-        property var tempNames: []
-        command: ["sh", "-c", "cat /sys/bus/usb/devices/*/product 2>/dev/null"]
-        
-        stdout: SplitParser {
-            onRead: (line) => {
-                let name = line.trim()
-                if (name !== "" && !name.includes("xHCI Host Controller")) {
-                    usbQuery.tempList.push({ name: name })
-                    usbQuery.tempNames.push(name)
-                }
-            }
-        }
-        
-        onExited: {
-            let list = usbQuery.tempList
-            let newNames = usbQuery.tempNames
-            
-            // Compare for Notifications (skip if first run)
-            if (root.peripherals.length > 0) {
-                let oldNames = root.peripherals.map(d => d.name)
-                
-                for (let name of newNames) {
-                    if (!oldNames.includes(name)) {
-                        NotificationService.notify("Hardware Connected", "USB Device: " + name, "dialog-information", undefined, undefined, true)
-                    }
-                }
-                for (let name of oldNames) {
-                    if (!newNames.includes(name)) {
-                        NotificationService.notify("Hardware Disconnected", "USB Device: " + name, "dialog-warning", undefined, undefined, true)
-                    }
-                }
-            }
+        command: ["sh", "-c", "for d in /sys/bus/usb/devices/*; do [ -f \"$d/product\" ] && echo \"${d##*/}|$(cat \"$d/product\")\"; done 2>/dev/null"]
 
-            root.peripherals = list
-            usbQuery.tempList = []
-            usbQuery.tempNames = []
+        stdout: StdioCollector {
+            onStreamFinished: {
+                let list = []
+                for (let line of text.split("\n")) {
+                    let sep = line.indexOf("|")
+                    if (sep < 0) continue
+                    let name = line.slice(sep + 1).trim()
+                    if (name !== "" && !name.includes("xHCI Host Controller"))
+                        list.push({ key: line.slice(0, sep), name: name })
+                }
+
+                if (root._usbReady) {
+                    let oldKeys = root.peripherals.map(d => d.key)
+                    let newKeys = list.map(d => d.key)
+                    let added = list.filter(d => !oldKeys.includes(d.key))
+                    if (added.length > 0) {
+                        root._pendingAdds = root._pendingAdds.concat(added)
+                        addSettle.restart()
+                    }
+                    for (let d of root.peripherals) {
+                        if (newKeys.includes(d.key)) continue
+                        let quiet = root._storagePorts[d.key] || root._expected(d.key)
+                        delete root._storagePorts[d.key]
+                        if (!quiet) NotificationService.notify("Hardware Disconnected", d.name + " (port " + d.key + ")", "dialog-warning", undefined, undefined, true)
+                    }
+                }
+
+                root.peripherals = list
+                root._usbReady = true
+            }
         }
     }
 
     Process {
         id: storageQuery
-        property string jsonBuf: ""
-        command: ["lsblk", "-J", "-o", "NAME,LABEL,SIZE,MOUNTPOINTS,RM,TRAN"]
-        
-        stdout: SplitParser {
-            onRead: (line) => {
-                storageQuery.jsonBuf += line + "\n"
+        // lsblk's JSON, then "@@PORTS" and one "disk sysfs-path" line per disk to find its USB port
+        command: ["sh", "-c", 'lsblk -J -o NAME,LABEL,SIZE,MOUNTPOINTS,RM,TRAN; echo @@PORTS; ' +
+                              'for d in /sys/block/*; do echo "${d##*/} $(readlink -f "$d")"; done']
+
+        stdout: StdioCollector {
+            onStreamFinished: {
+                let split = text.indexOf("@@PORTS")
+                if (split < 0) return
+                // USB port of each disk, e.g. ".../usb1/1-6/1-6:1.0/..." → "1-6"
+                let portOf = {}
+                for (let line of text.slice(split).split("\n")) {
+                    let m = line.match(/^(\S+) .*\/(\d+-[\d.]+):\d+\.\d+\//)
+                    if (m) portOf[m[1]] = m[2]
+                }
+                let drives = []
+                try {
+                    for (let dev of JSON.parse(text.slice(0, split)).blockdevices ?? []) {
+                        // Only removable or USB-connected drives
+                        if (dev.rm !== true && dev.tran !== "usb") continue
+                        // Filesystems usually live on partitions, so labels and mounts come from the children too
+                        let nodes  = [dev].concat(dev.children ?? [])
+                        let mounts = []
+                        for (let n of nodes)
+                            for (let m of n.mountpoints ?? []) if (m !== null) mounts.push(m)
+                        let label  = nodes.map(n => n.label).find(l => l) ?? "USB Drive"
+                        drives.push({
+                            name:       dev.name,
+                            port:       portOf[dev.name] ?? "",
+                            label:      label,
+                            size:       dev.size,
+                            mountpoint: mounts[0] ?? "",
+                            isMounted:  mounts.length > 0
+                        })
+                    }
+                } catch (e) {
+                    console.log("[UsbService] Error parsing lsblk JSON:", e)
+                    return
+                }
+
+                for (let d of drives) if (d.port !== "") root._storagePorts[d.port] = true
+
+                if (root._storageReady) {
+                    let oldNames = root.storageDevices.map(d => d.name)
+                    let newNames = drives.map(d => d.name)
+                    for (let d of drives)
+                        if (!oldNames.includes(d.name))
+                            NotificationService.notify("Storage Connected", d.label + " (" + d.size + ")" + (d.port ? " · port " + d.port : ""), "drive-removable-media", undefined, undefined, true)
+                    for (let d of root.storageDevices)
+                        if (!newNames.includes(d.name) && !root._expected(d.name))
+                            NotificationService.notify("Storage Removed", d.label + " (" + d.size + ") was unplugged without ejecting", "dialog-warning", undefined, undefined, true)
+                }
+
+                root.storageDevices = drives
+                root._storageReady = true
             }
         }
-        
-        onExited: {
-            let data = storageQuery.jsonBuf
-            storageQuery.jsonBuf = ""
-            if (data.trim() === "") return
-            
-            try {
-                let parsed = JSON.parse(data)
-                let drives = []
-                
-                if (parsed.blockdevices) {
-                    for (let i = 0; i < parsed.blockdevices.length; i++) {
-                        let dev = parsed.blockdevices[i]
-                        
-                        // We only want Removable drives OR USB connected drives
-                        if (dev.rm === true || dev.tran === "usb") {
-                            // Extract primary mountpoint (if any)
-                            let mount = (dev.mountpoints && dev.mountpoints.length > 0 && dev.mountpoints[0] !== null) 
-                                        ? dev.mountpoints[0] : ""
-                                        
-                            drives.push({
-                                name: dev.name,
-                                label: dev.label ? dev.label : "USB Drive",
-                                size: dev.size,
-                                mountpoint: mount,
-                                isMounted: mount !== ""
-                            })
-                        }
+    }
+
+    // --- EJECT ---
+    // Unmounts every mounted filesystem on the disk, then powers it off; each step needs the previous one to succeed.
+    function eject(disk) {
+        if (root.ejecting[disk]) return
+        let drive = root.storageDevices.find(d => d.name === disk)
+        let job = ejectJob.createObject(root, { disk: disk, port: drive?.port ?? "", label: drive?.label ?? disk })
+        root._setEjecting(disk, true)
+        job.begin()
+    }
+
+    function _setEjecting(disk, busy) {
+        let next = Object.assign({}, root.ejecting)
+        if (busy) next[disk] = true
+        else delete next[disk]
+        root.ejecting = next
+    }
+
+    Component {
+        id: ejectJob
+        Item {
+            id: job
+            property string disk:  ""
+            property string port:  ""
+            property string label: ""
+            property string phase: "list"
+            property var    steps: []
+
+            // Each step prints its own output, then "EXIT:<code>" as the last line.
+            Process {
+                id: stepProc
+                stdout: StdioCollector {
+                    onStreamFinished: {
+                        let lines = text.replace(/\s+$/, "").split("\n")
+                        let code  = parseInt((lines.pop() ?? "").replace("EXIT:", ""))
+                        job.stepDone(code, lines.join("\n").trim())
                     }
                 }
-                
-                // Compare for Notifications
-                if (root.storageDevices.length > 0) {
-                    let newNames = drives.map(d => d.name)
-                    let oldNames = root.storageDevices.map(d => d.name)
-                    
-                    for (let name of newNames) {
-                        if (!oldNames.includes(name)) {
-                            let drive = drives.find(d => d.name === name)
-                            NotificationService.notify("Storage Connected", drive.label + " (" + drive.size + ")", "drive-removable-media", undefined, undefined, true)
-                        }
-                    }
-                    for (let name of oldNames) {
-                        if (!newNames.includes(name)) {
-                            let drive = root.storageDevices.find(d => d.name === name)
-                            NotificationService.notify("Storage Removed", drive.label + " (" + drive.size + ")", "dialog-warning", undefined, undefined, true)
-                        }
-                    }
+            }
+
+            function run(args) {
+                stepProc.command = ["sh", "-c", '"$@" 2>&1; echo "EXIT:$?"', "sh"].concat(args)
+                stepProc.running = true
+            }
+
+            function begin() {
+                NotificationService.notify("Ejecting", "Safely unmounting " + job.label + "...", "dialog-information", undefined, undefined, true)
+                run(["lsblk", "-J", "-o", "NAME,MOUNTPOINTS", "/dev/" + job.disk])
+            }
+
+            function stepDone(code, output) {
+                if (code !== 0) {
+                    finish("Couldn't eject " + job.label, output !== "" ? output : "udisksctl failed (exit " + code + ")", "dialog-error")
+                    return
                 }
-                
-                root.storageDevices = drives
-                
-            } catch (e) {
-                console.log("Error parsing lsblk JSON:", e)
+                if (job.phase === "list") {
+                    let mounted = []
+                    try {
+                        let walk = n => {
+                            if ((n.mountpoints ?? []).some(m => m !== null)) mounted.push(n.name)
+                            for (let c of n.children ?? []) walk(c)
+                        }
+                        for (let n of JSON.parse(output).blockdevices ?? []) walk(n)
+                    } catch (e) {
+                        finish("Couldn't eject " + job.label, "Couldn't read the drive's partitions", "dialog-error")
+                        return
+                    }
+                    job.steps = mounted.map(n => ["udisksctl", "unmount", "-b", "/dev/" + n])
+                                       .concat([["udisksctl", "power-off", "-b", "/dev/" + job.disk]])
+                    job.phase = "steps"
+                }
+                if (job.steps.length === 0) {
+                    finish("Safe to Remove", job.label + " can now be unplugged.", "dialog-information")
+                    return
+                }
+                let next = job.steps[0]
+                job.steps = job.steps.slice(1)
+                // Powering off takes the drive off the bus; that removal is expected, so it stays silent
+                if (job.steps.length === 0) {
+                    let until = Date.now() + 15000
+                    let marks = Object.assign({}, root._ejected)
+                    marks[job.disk] = until
+                    if (job.port !== "") marks[job.port] = until
+                    root._ejected = marks
+                }
+                run(next)
+            }
+
+            function finish(summary, body, icon) {
+                NotificationService.notify(summary, body, icon)
+                root._setEjecting(job.disk, false)
+                job.destroy()
             }
         }
     }

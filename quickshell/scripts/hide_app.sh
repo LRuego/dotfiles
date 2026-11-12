@@ -16,13 +16,18 @@ if [ "${1:-}" = "--unhide" ]; then
 fi
 [ $# -gt 0 ] || { echo "usage: $0 [--unhide] <desktop id>..." >&2; exit 2; }
 
+# Same search order as launchers: user flatpaks, then every XDG data dir (system flatpaks are usually listed there too).
 find_system_entry() {
-    local dir
-    for dir in /var/lib/flatpak/exports/share/applications /usr/local/share/applications /usr/share/applications; do
-        [ -f "$dir/$1.desktop" ] && { echo "$dir/$1.desktop"; return; }
+    local dir data_dirs
+    IFS=: read -ra data_dirs <<< "${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+    for dir in "$HOME/.local/share/flatpak/exports/share" /var/lib/flatpak/exports/share "${data_dirs[@]}"; do
+        [ -f "$dir/applications/$1.desktop" ] && { echo "$dir/applications/$1.desktop"; return; }
     done
     return 1
 }
+
+tmp_file=""
+trap '[ -n "$tmp_file" ] && rm -f "$tmp_file"' EXIT
 
 # Sets NoDisplay=true in the [Desktop Entry] group only, leaving action groups alone.
 set_nodisplay() {
@@ -35,6 +40,7 @@ set_nodisplay() {
 }
 
 for id in "$@"; do
+    case "$id" in */*|"") echo "invalid id: $id" >&2; continue ;; esac
     target="$user_apps/$id.desktop"
     # A linked entry (e.g. one kept in dotfiles) is edited where it lives, keeping the link.
     [ -L "$target" ] && target="$(readlink -f "$target")"
@@ -59,7 +65,9 @@ for id in "$@"; do
         src="$(find_system_entry "$id")" || { echo "not found: $id" >&2; continue; }
         header="$marker"
     fi
-    { [ -n "$header" ] && echo "$header"; set_nodisplay < "$src"; } > "$target.tmp"
-    mv "$target.tmp" "$target"
+    tmp_file="$target.tmp"
+    { [ -n "$header" ] && echo "$header"; set_nodisplay < "$src"; } > "$tmp_file"
+    mv "$tmp_file" "$target"
+    tmp_file=""
     echo "hidden: $id"
 done

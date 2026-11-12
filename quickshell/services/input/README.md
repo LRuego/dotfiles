@@ -39,10 +39,10 @@ The output should show `user:yourusername:rw-`.
 ## How it Works
 
 ### 1. Keyboard Discovery
-At startup (or when `refresh()` is called), the service scans `/sys/class/input/event*/device/name` to identify keyboard devices.
-- It filters for devices containing "Keyboard" in their name.
-- It explicitly excludes "Mouse" and "Consumer Control" nodes to avoid capturing irrelevant events.
-- It maintains a `monitoredPaths` map to prevent spawning multiple watchers for the same device.
+At startup, and after a udev `add` event (debounced), the service lists every `/sys/class/input/event*` node that udev
+marks `ID_INPUT_KEYBOARD=1`.
+- It skips nodes named "Power Button", "virtual device", "Consumer Control" or "Mouse".
+- Watchers are kept per device path in `_watchers`; a path that already has a live watcher is never watched twice.
 
 ### 2. Device Monitoring
 For every discovered keyboard, a `keyboardWatcher` component is created. This component spawns an `evtest` process for the specific `/dev/input/eventX` path.
@@ -52,26 +52,21 @@ For every discovered keyboard, a `keyboardWatcher` component is created. This co
     - `value 0`: Key Released.
     - `value 2`: Auto-repeat (intentionally ignored to prevent duplicate triggers).
 
-### 3. Automatic Recovery
-Each keyboard watcher independently monitors its own `evtest` process. If the process exits with a non-zero code (e.g. due to a permission loss or device disconnect), the watcher will automatically attempt to restart it after a 2 second delay. This handles transient failures — such as udev re-applying ACLs after a device reconnect — without requiring manual intervention.
-- Up to 5 retry attempts are made per watcher. After that, it logs a warning and gives up to avoid spinning on a permanently dead device.
-- Retry counters reset after a successful restart, so a device that recovers gets a fresh counter for any future failures.
-- A clean exit (code 0) never triggers a retry — this is how `refresh()` kills watchers intentionally.
+### 3. Hotplug and Recovery
+- A udev `remove` event destroys that device's watcher at once, so a reconnect on the same node gets exactly one new watcher.
+- If `evtest` exits on its own (permission loss, device gone), the watcher retries after 2 seconds, up to 5 times, then gives up and removes itself.
+- The retry counter only resets once `evtest` has printed output, so a device that never opens can't retry forever.
 
 ### 4. Modifier Tracking
-The service maintains a real-time count of active modifier keys:
-- `shiftCount`, `ctrlCount`, `altCount`, `superCount`.
-- It provides boolean properties like `altHeld` which are true as long as at least one corresponding key (Left or Right) is pressed.
+Each watcher remembers which keys are down on its keyboard. `shiftCount`, `ctrlCount`, `altCount` and `superCount` are recounted from all live watchers, and `shiftHeld`, `altHeld` etc. are true while any Left or Right key of that kind is down. When a watcher's process exits or the keyboard is removed, its keys are released, so a modifier can't get stuck.
+
+### 5. Chords
+Pressing any key while another is down marks the held key as chorded and cancels its pending hold. Gestures use this so Alt+Tab never counts as an Alt hold or tap.
 
 ## Public API
 
-The service provides several timing-based abstractions for complex key interactions:
-
 | Function | Description |
 |----------|-------------|
-| `onTap(key, interval, callback)` | Triggers when a key is pressed and released within the interval. |
-| `onHold(key, interval, onHeld, onReleased)` | Triggers `onHeld` after the key is held for the interval; `onReleased` triggers on release. |
-| `onDoubleTap(key, interval, callback)` | Triggers if the key is tapped twice within the interval. |
-| `onTapAndHold(key, interval, callback, onHeld, onReleased)` | Hybrid handler that distinguishes between a quick tap and a sustained hold. |
-| `onToggle(key, onChange)` | Toggles a boolean state on every key press. |
-| `refresh()` | Destroys all active watchers and re-scans the system for keyboards. Rarely needed in practice due to automatic recovery. |
+| `onHold(key, interval, onHeld, onReleased)` | `onHeld` fires after the key is held alone for `interval` ms; `onReleased` fires when that hold ends. Another key pressed first cancels it. |
+| `onDoubleTap(key, interval, callback)` | Fires on two taps within `interval` ms. A tap is a press shorter than `tapMaxMs` (250 ms) with no other key pressed. |
+| `connectKey(key, onPress, onRelease)` | Low-level press/release handlers; `onRelease` receives `{ time, chorded }`. |

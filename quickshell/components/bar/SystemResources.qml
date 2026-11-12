@@ -89,7 +89,7 @@ Module {
 
     ModuleItem {
         id: vramItem
-        isHidden: !(BarState.gamingMode || BarState.peekMode) || !(gpuItem.hovered || hovered || BarState.peekMode || BarState.gamingMode)
+        isHidden: !(BarState.gamingMode || BarState.peekMode)
         IconLabel {
             labelBold:  true
             icon:       Assets.ram

@@ -2,7 +2,6 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
-import Quickshell.Io
 import Quickshell.Widgets
 import qs.core
 import qs.components.base
@@ -14,24 +13,6 @@ Menu {
 
     menuWidth: 300
     padded:    false
-
-    // Eject command executor
-    Process {
-        id: ejectProcess
-        property string target: ""
-        command: ["udisksctl", "unmount", "-b", "/dev/" + target]
-        onExited: {
-            powerOffProcess.target = target;
-            powerOffProcess.running = true;
-        }
-    }
-    
-    Process {
-        id: powerOffProcess
-        property string target: ""
-        command: ["udisksctl", "power-off", "-b", "/dev/" + target]
-        onExited: NotificationService.notify("Safe to Remove", "The drive can now be unplugged.", "dialog-information")
-    }
 
     readonly property int deviceCount: UsbService.storageDevices.length + UsbService.peripherals.length
 
@@ -130,18 +111,16 @@ Menu {
                             iconSize: 12
                             colorize: true
                             iconColor: Theme.text
+                            opacity: UsbService.ejecting[modelData.name] ? 0.4 : 1
                         }
                         
                         MouseArea {
                             id: ejectMouse
                             anchors.fill: parent
                             hoverEnabled: true
+                            enabled: !UsbService.ejecting[modelData.name]
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                ejectProcess.target = modelData.name
-                                ejectProcess.running = true
-                                NotificationService.notify("Ejecting", "Safely unmounting drive...", "dialog-information")
-                            }
+                            onClicked: UsbService.eject(modelData.name)
                         }
                     }
                 }

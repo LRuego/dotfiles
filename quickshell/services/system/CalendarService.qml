@@ -15,26 +15,43 @@ Item {
     property string _scriptPath: Qt.resolvedUrl("../../scripts/fetch_holidays.sh").toString().replace("file://", "")
     property string _calUrl:     UserConfig.holidayCalendarUrl
 
+    // date → [names], so day cells look up instead of scanning every event
+    property var _byDate: ({})
+
     // --- FETCH & PARSE ---
     Process {
         id: fetchProcess
         command: ["bash", root._scriptPath, root._calUrl, root._cacheFile]
-        stdout: SplitParser {
-            onRead: data => {
-                let trimmed = data.trim()
-                if (trimmed === "" || trimmed === "FETCHED" || trimmed === "CACHED") return
-                let parts = trimmed.split("|")
-                if (parts.length >= 2) {
-                    let entry     = { date: parts[0], name: parts.slice(1).join("|").trim() }
-                    let newEvents = root.events.slice()
-                    newEvents.push(entry)
-                    root.events   = newEvents
+        stdout: StdioCollector {
+            onStreamFinished: {
+                let list = []
+                let byDate = {}
+                for (let line of text.split("\n")) {
+                    let parts = line.trim().split("|")
+                    if (parts.length < 2) continue
+                    let entry = { date: parts[0], name: parts.slice(1).join("|").trim() }
+                    list.push(entry)
+                    if (!byDate[entry.date]) byDate[entry.date] = []
+                    byDate[entry.date].push(entry)
                 }
+                if (list.length === 0) return
+                root._byDate = byDate
+                root.events  = list
             }
         }
         onExited: (code) => {
-            if (code !== 0) console.log("[CalendarService] fetch-holidays.sh failed with code:", code)
+            // Exit 1 means no cache and no network yet; try again later
+            if (code !== 0) {
+                console.log("[CalendarService] fetch_holidays.sh failed with code:", code)
+                retryTimer.start()
+            }
         }
+    }
+
+    Timer {
+        id:          retryTimer
+        interval:    3600000
+        onTriggered: fetchProcess.running = true
     }
 
     Component.onCompleted: {
@@ -47,10 +64,10 @@ Item {
 
     // --- PUBLIC API ---
     function getEventsForDate(dateStr) {
-        return root.events.filter(e => e.date === dateStr)
+        return root._byDate[dateStr] ?? []
     }
 
     function hasEvents(dateStr) {
-        return root.events.some(e => e.date === dateStr)
+        return root._byDate[dateStr] !== undefined
     }
 }

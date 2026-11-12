@@ -230,11 +230,7 @@ Menu {
                         ? root.dateStr(root.displayYear, root.displayMonth, dayNumber)
                         : ""
 
-                    property bool hasEvents: {
-                        if (cellDateStr === "") return false
-                        if (typeof CalendarService.hasEvents !== "function") return false
-                        return CalendarService.hasEvents(cellDateStr)
-                    }
+                    property bool hasEvents: cellDateStr !== "" && CalendarService.hasEvents(cellDateStr)
 
                     // Hover + today highlight
                     Rectangle {
@@ -284,7 +280,6 @@ Menu {
                         onEntered: {
                             if (!dayCell.hasEvents) return
                             globalTooltip.hide(null)
-                            if (typeof CalendarService.getEventsForDate !== "function") return
                             let events = CalendarService.getEventsForDate(dayCell.cellDateStr)
                             globalTooltip.show(cellArea, events.map(e => e.name).join("\n"))
                         }

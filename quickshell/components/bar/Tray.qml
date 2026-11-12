@@ -14,13 +14,9 @@ Module {
     // Tray is icon-only, so it exposes iconSize rather than textSize.
     property int iconSize: Theme.iconSize
 
-    property var trayRules: []
-
-    Component.onCompleted: {
-        trayRules = [
-            { match: "steam", icon: Assets.steam }
-        ]
-    }
+    readonly property var trayRules: [
+        { match: "steam", icon: Assets.steam }
+    ]
 
     Repeater {
         model: SystemTray.items

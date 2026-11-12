@@ -68,12 +68,16 @@ Item {
     // probe the camera (Discord does, several times a second) open and close it at once; a handle still open after 1 s
     // is a real user, and only then is /proc scanned for its name. A scan also sets the count at startup.
     property int _camFds: 0
+    // Bumped on every open/close, so a scan that raced one can be thrown away
+    property int _camSeq: 0
 
     Process {
+        id:      camWatch
         running: true
         command: ["sh", "-c", 'ls /dev/video* >/dev/null 2>&1 || exit 0; exec inotifywait -m -q -e open -e close --format "%e" /dev/video*']
         stdout: SplitParser {
             onRead: event => {
+                root._camSeq++
                 if (event.includes("OPEN"))       root._camFds++
                 else if (event.includes("CLOSE")) root._camFds = Math.max(0, root._camFds - 1)
                 if (root._camFds === 0) {
@@ -93,13 +97,43 @@ Item {
     }
 
     // Prints the comm of every process holding a video fd, one line per fd. Only our own processes are readable.
+    // inotify can only watch nodes that exist, so a camera plugged in (or removed) later restarts the watcher.
+    Process {
+        running: true
+        command: ["inotifywait", "-m", "-q", "-e", "create", "-e", "delete", "--format", "%f", "/dev"]
+        stdout: SplitParser {
+            onRead: name => { if (name.startsWith("video")) camRewatch.restart() }
+        }
+    }
+
+    Timer {
+        id:       camRewatch
+        interval: 1000
+        onTriggered: {
+            camWatch.running = false
+            root._camFds = 0
+            root.camApp  = ""
+            Qt.callLater(() => {
+                camWatch.running = true
+                camScan.running  = true
+            })
+        }
+    }
+
     Process {
         id:      camScan
         running: true
+        property int startSeq: 0
+        onRunningChanged: if (running) startSeq = root._camSeq
         command: ["sh", "-c", 'for fd in $(find /proc/[0-9]*/fd -maxdepth 1 -lname "/dev/video*" 2>/dev/null); do ' +
                               'p=${fd#/proc/}; cat "/proc/${p%%/*}/comm" 2>/dev/null; done']
         stdout: StdioCollector {
             onStreamFinished: {
+                // A camera opened or closed while scanning: this result is stale, so scan again if still in use
+                if (camScan.startSeq !== root._camSeq) {
+                    if (root._camFds > 0) camHeld.restart()
+                    return
+                }
                 let holders = text.split("\n").filter(s => s)
                 if (holders.length > 0) root._camFds = holders.length
                 root.camApp = holders.length > 0 ? [...new Set(holders)].join(", ") : root._camFds > 0 ? "unknown app" : ""
