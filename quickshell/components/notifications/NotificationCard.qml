@@ -17,6 +17,14 @@ Rectangle {
     property int    count:      1
     property bool   hasDefault: false
     property int    urgency:    1
+    property string filePath:   ""
+
+    // Quickshell's own notifications (negative ids) lead with their source ("The Tower"), then the title and body.
+    readonly property bool   internal:    root.notifId < 0
+    readonly property string headingText: root.internal ? root.appName : root.summary
+    readonly property string bodyText:    root.internal ? [root.summary, root.body].filter(t => t !== "").join("\n") : root.body
+
+    onIconChanged: iconImage.failed = false
 
     width:        320
     height:       Math.max(64, mainLayout.implicitHeight + 32)
@@ -48,6 +56,23 @@ Rectangle {
         PropertyAction { target: root; property: "ListView.delayRemove"; value: false }
     }
 
+    // Under the content, so the file icons get their own clicks; hover pauses the timer anywhere on the card.
+    MouseArea {
+        anchors.fill:    parent
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
+        cursorShape:     root.hasDefault ? Qt.PointingHandCursor : Qt.ArrowCursor
+        onClicked: (mouse) => {
+            if (mouse.button === Qt.LeftButton && root.hasDefault)
+                NotificationService.invokeDefault(root.notifId, root.appName)
+            else
+                NotificationService.dismiss(root.notifId)
+        }
+    }
+
+    HoverHandler {
+        onHoveredChanged: hovered ? NotificationService.pauseTimer(root.appName) : NotificationService.resumeTimer(root.appName)
+    }
+
     // --- LAYOUT ---
     Column {
         id:              mainLayout
@@ -74,8 +99,9 @@ Rectangle {
                     smooth:            true
                     mipmap:            true
 
-                    readonly property string finalFallback: Assets.notificationFallback
-                    property string targetIcon: root.icon !== "" ? root.icon : finalFallback
+                    // A missing or broken icon shows the fallback; a reused row starts over when its icon changes.
+                    property bool failed: false
+                    readonly property string targetIcon: root.icon !== "" && !failed ? root.icon : Assets.notificationFallback
 
                     source: {
                         if (targetIcon.startsWith("file://")) return targetIcon
@@ -83,12 +109,8 @@ Rectangle {
                         return "image://icon/" + targetIcon
                     }
 
-                    onStatusChanged: {
-                        if (status === Image.Error && targetIcon !== finalFallback)
-                            targetIcon = finalFallback
-                    }
+                    onStatusChanged: if (status === Image.Error && root.icon !== "") failed = true
 
-                    visible:  root.icon !== ""
                     fillMode: Image.PreserveAspectFit
                 }
 
@@ -124,7 +146,8 @@ Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
 
                 Text {
-                    text:           root.summary
+                    text:           root.headingText
+                    textFormat:     Text.PlainText
                     width:          parent.width
                     color:          ThemeState.text
                     font.family:    Theme.fontFamily
@@ -134,7 +157,9 @@ Rectangle {
                 }
 
                 Text {
-                    text:             root.body
+                    text:             root.bodyText
+                    visible:          text !== ""
+                    textFormat:       Text.PlainText
                     width:            parent.width
                     color:            Theme.subtext
                     font.family:      Theme.fontFamily
@@ -152,6 +177,7 @@ Rectangle {
             height:            120
             source:            root.image !== "" ? (root.image.startsWith("/") ? "file://" + root.image : root.image) : ""
             visible:           root.image !== "" && status !== Image.Error
+            asynchronous:      true
             fillMode:          Image.PreserveAspectCrop
             autoTransform:     true
             sourceSize.width:  width * 2
@@ -165,20 +191,10 @@ Rectangle {
                 radius:       4
             }
         }
-    }
 
-    MouseArea {
-        anchors.fill:    parent
-        hoverEnabled:    true
-        acceptedButtons: Qt.LeftButton | Qt.RightButton
-        cursorShape:     root.hasDefault ? Qt.PointingHandCursor : Qt.ArrowCursor
-        onClicked: (mouse) => {
-            if (mouse.button === Qt.LeftButton && root.hasDefault)
-                NotificationService.invokeDefault(root.notifId, root.appName)
-            else
-                NotificationService.dismiss(root.notifId)
+        NotificationFileActions {
+            path: root.filePath
+            x:    parent.width - width
         }
-        onEntered: NotificationService.pauseTimer(root.appName)
-        onExited:  NotificationService.resumeTimer(root.appName)
     }
 }

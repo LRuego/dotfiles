@@ -32,7 +32,7 @@ Item {
         onTriggered: {
             for (let d of root._pendingAdds)
                 if (!root._storagePorts[d.key] && root.peripherals.some(p => p.key === d.key))
-                    NotificationService.notify("Hardware Connected", d.name + " (port " + d.key + ")", "dialog-information", undefined, undefined, true)
+                    NotificationService.notify({ source: "USB", title: "Hardware connected", body: d.name + " (port " + d.key + ")", icon: "dialog-information", transient: true })
             root._pendingAdds = []
         }
     }
@@ -106,7 +106,7 @@ Item {
                         if (newKeys.includes(d.key)) continue
                         let quiet = root._storagePorts[d.key] || root._expected(d.key)
                         delete root._storagePorts[d.key]
-                        if (!quiet) NotificationService.notify("Hardware Disconnected", d.name + " (port " + d.key + ")", "dialog-warning", undefined, undefined, true)
+                        if (!quiet) NotificationService.notify({ source: "USB", title: "Hardware disconnected", body: d.name + " (port " + d.key + ")", icon: "dialog-warning", transient: true })
                     }
                 }
 
@@ -164,10 +164,10 @@ Item {
                     let newNames = drives.map(d => d.name)
                     for (let d of drives)
                         if (!oldNames.includes(d.name))
-                            NotificationService.notify("Storage Connected", d.label + " (" + d.size + ")" + (d.port ? " · port " + d.port : ""), "drive-removable-media", undefined, undefined, true)
+                            NotificationService.notify({ source: "USB", title: "Storage connected", body: d.label + " (" + d.size + ")" + (d.port ? " · port " + d.port : ""), icon: "drive-removable-media", transient: true })
                     for (let d of root.storageDevices)
                         if (!newNames.includes(d.name) && !root._expected(d.name))
-                            NotificationService.notify("Storage Removed", d.label + " (" + d.size + ") was unplugged without ejecting", "dialog-warning", undefined, undefined, true)
+                            NotificationService.notify({ source: "USB", title: "Storage removed", body: d.label + " (" + d.size + ") was unplugged without ejecting", icon: "dialog-warning", transient: true })
                 }
 
                 root.storageDevices = drives
@@ -221,7 +221,7 @@ Item {
             }
 
             function begin() {
-                NotificationService.notify("Ejecting", "Safely unmounting " + job.label + "...", "dialog-information", undefined, undefined, true)
+                NotificationService.notify({ source: "USB", title: "Ejecting", body: "Safely unmounting " + job.label + "...", icon: "dialog-information", transient: true })
                 run(["lsblk", "-J", "-o", "NAME,MOUNTPOINTS", "/dev/" + job.disk])
             }
 
@@ -264,7 +264,7 @@ Item {
             }
 
             function finish(summary, body, icon) {
-                NotificationService.notify(summary, body, icon)
+                NotificationService.notify({ source: "USB", title: summary, body: body, icon: icon })
                 root._setEjecting(job.disk, false)
                 job.destroy()
             }

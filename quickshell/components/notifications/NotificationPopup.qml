@@ -10,7 +10,20 @@ PanelWindow {
     required property var modelData
     screen: modelData
 
-    visible: NotificationService.popupList.count > 0
+    // Stays mapped for the last card's fade-out.
+    visible: NotificationService.popupList.count > 0 || linger.running
+
+    Timer {
+        id:       linger
+        interval: 350
+    }
+
+    Connections {
+        target: NotificationService.popupList
+        function onCountChanged() {
+            if (NotificationService.popupList.count === 0) linger.restart()
+        }
+    }
 
     WlrLayershell.layer:     WlrLayer.Overlay
     WlrLayershell.namespace: "notifications"
@@ -57,6 +70,7 @@ PanelWindow {
             count:      model.count
             hasDefault: model.hasDefault
             urgency:    model.urgency
+            filePath:   model.filePath ?? ""
         }
 
         displaced: Transition {

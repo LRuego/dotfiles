@@ -23,14 +23,8 @@ Item {
                 refreshDelay.restart();
             }
             if (event.name === "configreloaded") {
-                NotificationService.notify(
-                    "Hyprland",
-                    "Configuration Reloaded",
-                    Assets.hyprland,
-                    2500,
-                    "",
-                    true
-                );
+                NotificationService.notify({ source: "Hyprland", title: "Configuration reloaded", icon: Assets.hyprland,
+                                             timeout: 2500, transient: true });
             }
         }
     }

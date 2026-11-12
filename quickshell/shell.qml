@@ -56,14 +56,8 @@ ShellRoot {
             NotificationService.centerVisible = !NotificationService.centerVisible
         })
 
-        NotificationService.notify(
-            "Quickshell",
-            "Configuration Loaded",
-            Assets.quickshell,
-            2500,
-            "",
-            true
-        );
+        NotificationService.notify({ source: "Quickshell", title: "Configuration loaded", icon: Assets.quickshell,
+                                     timeout: 2500, transient: true });
 
         GamemodeService
         InputService

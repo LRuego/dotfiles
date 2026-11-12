@@ -17,6 +17,9 @@ Item {
     property int    count:      1
     property bool   hasDefault: false
     property var    time:       0
+    property string filePath:   ""
+
+    onIconChanged: appIcon.failed = false
     // Nested ListModel of every kept message, newest first
     property var    messages:   null
     property bool   expanded:   false
@@ -29,10 +32,8 @@ Item {
 
     width:  parent?.width ?? 320
     height: Math.max(56, cardLayout.implicitHeight + 24)
-    opacity: 0
 
-    Component.onCompleted: addAnim.start()
-
+    // Fades in only when really added, not when scrolling recreates the card.
     ListView.onAdd:    function() { addAnim.start() }
     ListView.onRemove: function() { removeAnim.start() }
 
@@ -87,6 +88,19 @@ Item {
             width:          parent.width
             implicitHeight: mainColumn.implicitHeight
 
+            // Under the content, so the file icons get their own clicks.
+            MouseArea {
+                anchors.fill:    parent
+                acceptedButtons: Qt.LeftButton | Qt.RightButton
+                cursorShape:     root.hasDefault ? Qt.PointingHandCursor : Qt.ArrowCursor
+                onClicked: (mouse) => {
+                    if (mouse.button === Qt.LeftButton && root.hasDefault)
+                        NotificationService.invokeDefault(root.notifId, root.appName)
+                    else if (mouse.button === Qt.RightButton)
+                        NotificationService.dismissHistory(root.appName)
+                }
+            }
+
             Column {
                 id:      mainColumn
                 width:   parent.width
@@ -110,8 +124,9 @@ Item {
                             smooth:            true
                             mipmap:            true
 
-                            readonly property string finalFallback: Assets.notificationFallback
-                            property string targetIcon: root.icon !== "" ? root.icon : finalFallback
+                            // A missing or broken icon shows the fallback; a reused card starts over when its icon changes.
+                            property bool failed: false
+                            readonly property string targetIcon: root.icon !== "" && !failed ? root.icon : Assets.notificationFallback
 
                             source: {
                                 if (targetIcon.startsWith("file://")) return targetIcon
@@ -119,10 +134,7 @@ Item {
                                 return "image://icon/" + targetIcon
                             }
 
-                            onStatusChanged: {
-                                if (status === Image.Error && targetIcon !== finalFallback)
-                                    targetIcon = finalFallback
-                            }
+                            onStatusChanged: if (status === Image.Error && root.icon !== "") failed = true
 
                             fillMode: Image.PreserveAspectFit
                         }
@@ -174,7 +186,8 @@ Item {
 
                             Text {
                                 id:             timeText
-                                text:           root.time > 0 ? _formatTime(root.time) : ""
+                                // minuteTick re-evaluates it every minute while the center is open
+                                text:           (NotificationService.minuteTick, root.time > 0 ? _formatTime(root.time) : "")
                                 color:          Theme.subtext
                                 font.family:    Theme.fontFamily
                                 font.pixelSize: Theme.fontSizeTiny
@@ -184,6 +197,7 @@ Item {
 
                         Text {
                             text:           root.summary
+                            textFormat:     Text.PlainText
                             width:          parent.width
                             color:          ThemeState.text
                             font.family:    Theme.fontFamily
@@ -193,6 +207,7 @@ Item {
 
                         Text {
                             text:             root.body
+                            textFormat:       Text.PlainText
                             width:            parent.width
                             color:            Theme.subtext
                             font.family:      Theme.fontFamily
@@ -217,11 +232,8 @@ Item {
                         autoTransform:     true
                         sourceSize.width:  width * 2
                         sourceSize.height: height * 2
+                        asynchronous:      true
                         visible:           status !== Image.Error && root.image !== ""
-
-                        onStatusChanged: {
-                            if (status === Image.Error) visible = false
-                        }
 
                         Rectangle {
                             anchors.fill: parent
@@ -243,17 +255,10 @@ Item {
                         font.italic:      true
                     }
                 }
-            }
 
-            MouseArea {
-                anchors.fill:    parent
-                acceptedButtons: Qt.LeftButton | Qt.RightButton
-                cursorShape:     root.hasDefault ? Qt.PointingHandCursor : Qt.ArrowCursor
-                onClicked: (mouse) => {
-                    if (mouse.button === Qt.LeftButton && root.hasDefault)
-                        NotificationService.invokeDefault(root.notifId, root.appName)
-                    else if (mouse.button === Qt.RightButton)
-                        NotificationService.dismissHistory(root.appName)
+                NotificationFileActions {
+                    path: root.filePath
+                    x:    parent.width - width
                 }
             }
         }
@@ -361,6 +366,7 @@ Item {
                             Text {
                                 id:             msgSummary
                                 text:           msgItem.summary
+                                textFormat:     Text.PlainText
                                 color:          ThemeState.text
                                 font.family:    Theme.fontFamily
                                 font.pixelSize: root.tinySize
@@ -371,6 +377,7 @@ Item {
 
                             Text {
                                 text:           msgItem.body
+                                textFormat:     Text.PlainText
                                 color:          Theme.subtext
                                 font.family:    Theme.fontFamily
                                 font.pixelSize: root.tinySize

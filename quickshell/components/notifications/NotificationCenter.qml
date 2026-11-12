@@ -117,7 +117,7 @@ PanelWindow {
                 }
 
                 Rectangle {
-                    visible:                historyList.count > 0
+                    visible:                historyView.count > 0
                     width:                  Math.max(18, countText.implicitWidth + 8)
                     height:                 18
                     radius:                 9
@@ -127,7 +127,7 @@ PanelWindow {
                     Text {
                         id:               countText
                         anchors.centerIn: parent
-                        text:             historyList.count > 99 ? "99+" : historyList.count
+                        text:             historyView.count > 99 ? "99+" : historyView.count
                         color:            Theme.base
                         font.family:      Theme.fontFamily
                         font.pixelSize:   Theme.fontSizeTiny
@@ -225,7 +225,7 @@ PanelWindow {
             }
 
             ListView {
-                id:           historyList
+                id:           historyView
                 anchors.fill: parent
                 model:        NotificationService.historyList
                 spacing:      8
@@ -242,6 +242,7 @@ PanelWindow {
                     time:       model.time
                     notifId:    model.notifId    ?? -1
                     hasDefault: model.hasDefault ?? false
+                    filePath:   model.filePath ?? ""
                     messages:   model.messages
                 }
 
@@ -251,23 +252,14 @@ PanelWindow {
 
                 Text {
                     anchors.centerIn: parent
-                    visible:          historyList.count === 0
+                    visible:          historyView.count === 0
                     text:             "No notifications"
                     color:            Theme.subtext
                     font.family:      Theme.fontFamily
                     font.pixelSize:   Theme.fontSizeSmall
                 }
-            }
 
-            ScrollBar {
-                anchors.top:       parent.top
-                anchors.right:     parent.right
-                anchors.bottom:    parent.bottom
-                policy:            ScrollBar.AsNeeded
-                orientation:       Qt.Vertical
-                size:              historyList.visibleArea.heightRatio
-                position:          historyList.visibleArea.yPosition
-                onPositionChanged: historyList.contentY = position * historyList.contentHeight
+                ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
             }
         }
     }

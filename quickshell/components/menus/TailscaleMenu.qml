@@ -70,14 +70,8 @@ Menu {
             onClicked: (button) => {
                 if (button === Qt.LeftButton) {
                     UtilService.copyToClipboard(modelData.ip)
-                    NotificationService.notify(
-                        "Tailscale",
-                        "Copied " + modelData.ip,
-                        Assets.tailscaleIcon,
-                        1500,
-                        "",
-                        true
-                    )
+                    NotificationService.notify({ source: "Tailscale", title: "IP copied", body: modelData.ip,
+                                                 icon: Assets.tailscaleIcon, timeout: 1500, transient: true })
                 }
             }
 

@@ -45,7 +45,8 @@ Item {
     function copyAddress() {
         if (!root.endpoint) return
         UtilService.copyToClipboard(root.endpoint)
-        NotificationService.notify("VNC", `Copied ${root.endpoint}`, Assets.vnc, 1500, "", true)
+        NotificationService.notify({ source: "VNC", title: "Address copied", body: root.endpoint, icon: Assets.vnc,
+                                     timeout: 1500, transient: true })
     }
 
     // "all" or an output name. Saved for the next start; single monitor to single monitor switches live,
@@ -96,9 +97,11 @@ Item {
         if (ev.method === "client-connected" || ev.method === "client-disconnected") {
             let who = root.peerFor(p.address)?.name ?? p.address
             if (ev.method === "client-connected")
-                NotificationService.notify("VNC", `${who} connected`, Assets.vnc, 3000, "", true)
+                NotificationService.notify({ source: "VNC", title: "Viewer connected", body: who, icon: Assets.vnc,
+                                             timeout: 3000, transient: true })
             else
-                NotificationService.notify("VNC", "A viewer disconnected", Assets.vnc, 2000, "", true)
+                NotificationService.notify({ source: "VNC", title: "Viewer disconnected", icon: Assets.vnc,
+                                             timeout: 2000, transient: true })
             clientsProc.running = true
         } else if (ev.method === "wayvnc-startup" || ev.method === "wayvnc-shutdown") {
             if (ev.method === "wayvnc-shutdown") root.clients = []
@@ -112,8 +115,9 @@ Item {
         stderr: StdioCollector { id: actionErr }
         onExited: (code) => {
             if (code !== 0)
-                NotificationService.notify("VNC", `${command.join(" ")} failed: ${actionErr.text.trim() || "exit " + code}`,
-                                           Assets.vnc, 4000, "", true)
+                NotificationService.notify({ source: "VNC", title: "Command failed",
+                                             body: `${command.join(" ")}: ${actionErr.text.trim() || "exit " + code}`,
+                                             icon: Assets.vnc, timeout: 4000, transient: true })
             root.refresh()
             Qt.callLater(root._next)
         }
@@ -125,7 +129,8 @@ Item {
         onExited: (code) => {
             captureFile.reload()
             if (code !== 0) {
-                NotificationService.notify("VNC", "Couldn't save the capture setting", Assets.vnc, 4000, "", true)
+                NotificationService.notify({ source: "VNC", title: "Couldn't save the capture setting", icon: Assets.vnc,
+                                             timeout: 4000, transient: true })
             } else if (after.length) {
                 root._run(after)
             }

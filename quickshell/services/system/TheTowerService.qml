@@ -162,7 +162,8 @@ Item {
     function _setActive(active) {
         // Only on a real change: the first state after a reload is just learned.
         if (root._statusKnown && active !== root.daemonActive)
-            NotificationService.notify("The Tower", active ? "Service started" : "Service stopped", Assets.theTower, 1500, "", true)
+            NotificationService.notify({ source: "The Tower", title: active ? "Service started" : "Service stopped",
+                                         icon: Assets.theTower, timeout: 1500, transient: true })
         root.daemonActive = active
         root._statusKnown = true
     }
@@ -333,7 +334,8 @@ Item {
         root.launching  = false
         root.launchStep = ""
         let what = root.mode === "fix" ? "Layout fix" : "Launch"
-        NotificationService.notify("The Tower", `${what} failed: ${reason}`, Assets.theTower, 4000, "", true)
+        NotificationService.notify({ source: "The Tower", title: `${what} failed`, body: reason, icon: Assets.theTower,
+                                     timeout: 4000, transient: true })
     }
 
     // Fix mode: pulls whatever is open onto the tower workspace; with neither open it falls back to a normal launch.
@@ -487,8 +489,8 @@ Item {
         root.launching  = false
         root.launchStep = ""
         if (root.mode === "launch" && root.rendAddress !== "") HyprlandService.focusWindow(root.rendAddress)
-        let body = (root.mode === "fix" ? "Layout fixed" : `Ready on workspace ${root.workspace}`) + (warning ? ` (${warning})` : "")
-        NotificationService.notify("The Tower", body, Assets.theTower, 2500, "", true)
+        NotificationService.notify({ source: "The Tower", title: root.mode === "fix" ? "Layout fixed" : `Ready on workspace ${root.workspace}`,
+                                     body: warning, icon: Assets.theTower, timeout: 2500, transient: true })
     }
 
     // One group move per fresh client list: the next direction is only tried once a list asked for after the
@@ -679,8 +681,9 @@ Item {
         onExited: (code) => {
             if (code !== 0) {
                 let what = command[2] === "stop" ? "stop" : "start"
-                NotificationService.notify("The Tower", `Couldn't ${what} ${root.serviceName}: ${toggleErr.text.trim() || "exit " + code}`,
-                                           Assets.theTower, 4000, "", true)
+                NotificationService.notify({ source: "The Tower", title: `Couldn't ${what} ${root.serviceName}`,
+                                             body: toggleErr.text.trim() || "exit " + code, icon: Assets.theTower,
+                                             timeout: 4000, transient: true })
             }
             statusProcess.running = true
         }

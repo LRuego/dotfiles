@@ -37,13 +37,16 @@ pacman -Sl    ┘                 → aurUpdates    ├─→ UpdatesSection →
 - **Left click** — invokes the notification's default action if one exists (e.g. opens the relevant app/conversation)
 - **Right click** — dismisses the card immediately
 - **Transient support** — notifications marked transient show as popups but are never stored in history
+- **Stack limit** — at most `popupsMax` (5) popups at once; the oldest makes room
+- **Received files (Taildrop)** — a notification with an `x-taildrop-path` hint (sent by `scripts/taildrop_notify.sh`) gets icon actions on the right: copy path, copy image (images only), open folder, open file. The script also sends a preview: the image itself, or a 512 px thumbnail for PDFs (first page), videos (a frame) and HEIC/AVIF photos, cached in `~/.cache/quickshell/taildrop-thumbs/`. `taildrop_notify.sh --notify FILE` re-sends the notification for a file on disk through the same code.
+- **Quickshell's own notifications** — the popup leads with their source ("The Tower", "VNC") above the title and body
 - **DND mode** — set `NotificationService.dnd = true` to suppress non-critical popups while still logging to history
 
 ### Notification Center
 - Right-side panel that slides in with a fade + spring animation
 - Grouped by app — each app shows its latest message, summary, and a count badge; the service keeps up to `messagesMax` messages per app
 - **Newest-first history ordering** — newest notifications (or updates to existing ones) jump to the top of the list
-- Unread count badge in header — always live, reflects current history count
+- Count badge in header — the number of app cards
 - Scrollable list for large history
 - "Clear all" button wipes history and persists the change
 - **Left click** — runs the app rule's action (e.g. the Discord workspace) and the notification's own default action while it is still live; after it closes or a restart only the rule action is left
@@ -57,7 +60,8 @@ pacman -Sl    ┘                 → aurUpdates    ├─→ UpdatesSection →
 
 ### Updates Section
 - Pinned at the bottom of the notification center
-- Polls `checkupdates` (official repos) and `paru -Qua` (AUR) on startup and every hour
+- Polls `checkupdates` (official repos) and `paru -Qua` (AUR) every hour, each under a 120 s timeout; on startup only if the last check (kept in `~/.local/state/quickshell/updates-checked`) is over an hour old
+- A failed check (offline, database locked, AUR down) shows "Couldn't check: …" instead of "up to date", and keeps the previous list for that source
 - Manual refresh button triggers an immediate re-check
 - Packages split into `[Official]` and `[AUR]` sections
 - `[core]` packages flagged with an urgent dot indicator — these warrant extra caution
@@ -69,14 +73,15 @@ pacman -Sl    ┘                 → aurUpdates    ├─→ UpdatesSection →
 
 ### Persistence
 - History is saved to `~/.local/share/quickshell/notifications.json`
-- Restored on startup — unread count carries over across reboots
+- Restored on startup; a file that won't parse is kept as `notifications.json.bad-<time>` and never overwritten (saving stops for the session); one broken entry is skipped
+- The time the center was last open is kept in `~/.local/state/quickshell/notifications-seen`
 - Cleared when you use "Clear all" or dismiss individual entries
 - Only stores primitives — structure is ready for `FileView` to extend
 
 ### Bar Module
 - `Notifications.qml` in `components/bar/` — drop-in bar module
 - Inbox icon dims when DND is active
-- Red dot indicator appears when `unreadCount > 0`, clears when center is opened
+- Red dot when `unreadCount > 0`: messages newer than the last time the center was open (opening or closing it marks everything seen; survives reloads)
 
 ## Configuration
 
@@ -88,6 +93,7 @@ All tunable values live at the top of `NotificationService.qml`:
 | `minRemaining` | `500` | Minimum time left after hover resume |
 | `historyMax` | `100` | Max apps in history before the oldest is dropped |
 | `messagesMax` | `20` | Max messages kept per app; older live ones are closed |
+| `popupsMax` | `5` | Max popups stacked at once |
 | `dnd` | `false` | Suppress non-critical popups when true |
 
 All tunable values for updates live at the top of `UpdateService.qml`:
@@ -112,13 +118,21 @@ layerrule = blur on, match:namespace notifications-center
 layerrule = ignore_alpha 0.5, match:namespace notifications-center
 ```
 
+## Quickshell's own notifications
+`NotificationService.notify({ source, title, body, icon, timeout, image, transient, onClick })`:
+- `source` ("VNC", "The Tower", "USB", "Tailscale", "Hyprland", "Quickshell") is the app name: each source gets its own popup and history card
+- `timeout` in ms (default `defaultTimeout`; `0` keeps it until dismissed); `transient` skips history
+- `onClick` runs when the popup or its card is clicked (this session only), e.g. Tailscale's login link
+
+App rules (`appRules`) match the app name or desktop-entry hint, never the summary text.
+
 ## Roadmap
 
 ### Action Buttons
 **Goal:** Display interactive buttons on popup cards for notifications that include actions (e.g. Spotify play/pause/skip, email reply/archive).
 
+- Not drawn on purpose for now: the apps in use (Discord, Chrome/Helium) mostly send only the default click. `actionsSupported` must stay on regardless, since the default click is itself an action.
 - Backend: live notifications are tracked in `_live` (actions read from `n.actions`); `invokeDefault()` only handles the `default` action
-- **UI needed:** `Repeater` below the text block in `NotificationCard.qml` generating a button per action, plus a service function that invokes an action by identifier
 
 ### DND Toggle
 **Goal:** Toggle DND from within the notification center header rather than requiring an external binding.

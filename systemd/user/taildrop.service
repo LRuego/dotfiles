@@ -1,12 +1,12 @@
 [Unit]
 Description=Taildrop Auto-Receiver and Notifier
-After=network-online.target
 
 [Service]
 Type=simple
 # Using %h to refer to the user's home directory dynamically
 ExecStart=%h/.config/quickshell/scripts/taildrop_notify.sh
-Restart=on-failure
+# The script exits whenever the receiver stops (tailscaled restart, logged out, not up yet at login); always retry.
+Restart=always
 RestartSec=5
 
 [Install]

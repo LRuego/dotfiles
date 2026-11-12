@@ -1,9 +1,7 @@
 // components/notifications/UpdatesSection.qml
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Effects
 import Quickshell
-import Quickshell.Widgets
 import qs.core
 import qs.services.ui
 import qs.services.system
@@ -136,17 +134,12 @@ Column {
             }
             spacing: 8
 
-            IconImage {
-                source:                 Assets.packageIcon
-                implicitSize:           Theme.iconSize
+            IconLabel {
+                icon:                   Assets.packageIcon
+                iconSize:               Theme.iconSize
+                colorize:               true
+                iconColor:              UpdateService.totalCount > 0 ? ThemeState.accent : Theme.subtext
                 anchors.verticalCenter: parent.verticalCenter
-                layer.enabled:          true
-                layer.effect: MultiEffect {
-                    colorization:      1.0
-                    colorizationColor: UpdateService.totalCount > 0
-                                       ? Theme.primary
-                                       : Theme.subtext
-                }
             }
 
             Column {
@@ -158,12 +151,13 @@ Column {
                                       - chevronBtn.width
                                       - 32
 
+                // A failed check never reads "up to date".
                 Text {
                     text:           UpdateService.checking
                                     ? "Checking…"
                                     : UpdateService.totalCount > 0
                                       ? UpdateService.totalCount + " updates pending"
-                                      : "System up to date"
+                                      : UpdateService.error !== "" ? "Couldn't check for updates" : "System up to date"
                     font.family:    Theme.fontFamily
                     font.pixelSize: Theme.fontSizeSmall
                     font.bold:      true
@@ -175,12 +169,13 @@ Column {
                 }
 
                 Text {
-                    visible:        !UpdateService.checking && UpdateService.totalCount > 0
-                    text:           UpdateService.extraUpdates.length + " official  ·  "
-                                  + UpdateService.aurUpdates.length + " AUR"
+                    visible:        !UpdateService.checking && (UpdateService.totalCount > 0 || UpdateService.error !== "")
+                    text:           UpdateService.error !== ""
+                                    ? UpdateService.error
+                                    : UpdateService.extraUpdates.length + " official  ·  " + UpdateService.aurUpdates.length + " AUR"
                     font.family:    Theme.fontFamily
                     font.pixelSize: Theme.fontSizeTiny
-                    color:          Theme.subtext
+                    color:          UpdateService.error !== "" ? Theme.warning : Theme.subtext
                     elide:          Text.ElideRight
                     width:          parent.width
                 }
@@ -192,17 +187,12 @@ Column {
                 height:                 28
                 anchors.verticalCenter: parent.verticalCenter
 
-                IconImage {
+                IconLabel {
                     anchors.centerIn: parent
-                    source:           Assets.reload
-                    implicitSize:     Theme.fontSizeSmall
-                    layer.enabled:    true
-                    layer.effect: MultiEffect {
-                        colorization:      1.0
-                        colorizationColor: refreshArea.containsMouse
-                                           ? Theme.primary
-                                           : Theme.subtext
-                    }
+                    icon:             Assets.reload
+                    iconSize:         Theme.fontSizeSmall
+                    colorize:         true
+                    iconColor:        refreshArea.containsMouse ? ThemeState.accent : Theme.subtext
                 }
 
                 MouseArea {
@@ -219,17 +209,12 @@ Column {
                 height:                 28
                 anchors.verticalCenter: parent.verticalCenter
 
-                IconImage {
+                IconLabel {
                     anchors.centerIn: parent
-                    source:           Assets.caretDown
-                    implicitSize:     Theme.fontSizeSmall
-                    layer.enabled:    true
-                    layer.effect: MultiEffect {
-                        colorization:      1.0
-                        colorizationColor: chevronArea.containsMouse
-                                           ? ThemeState.text
-                                           : Theme.subtext
-                    }
+                    icon:             Assets.caretDown
+                    iconSize:         Theme.fontSizeSmall
+                    colorize:         true
+                    iconColor:        chevronArea.containsMouse ? ThemeState.text : Theme.subtext
                 }
 
                 MouseArea {
@@ -357,7 +342,8 @@ Column {
                     Text {
                         width:               parent.width
                         visible:             UpdateService.totalCount === 0 && !UpdateService.checking
-                        text:                "Everything is up to date"
+                        text:                UpdateService.error !== "" ? "Couldn't check: " + UpdateService.error : "Everything is up to date"
+                        wrapMode:            Text.Wrap
                         color:               Theme.subtext
                         font.family:         Theme.fontFamily
                         font.pixelSize:      Theme.fontSizeSmall

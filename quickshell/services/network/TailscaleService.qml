@@ -102,8 +102,9 @@ Item {
                 if (url && root._loginUrl === "") {
                     root._loginUrl = url[0]
                     let link = url[0]
-                    NotificationService.notify("Tailscale", "Login needed: click to open " + link, Assets.tailscaleIcon,
-                                               15000, "", false, () => Qt.openUrlExternally(link))
+                    NotificationService.notify({ source: "Tailscale", title: "Login needed", body: "Click to open " + link,
+                                                 icon: Assets.tailscaleIcon, timeout: 15000,
+                                                 onClick: () => Qt.openUrlExternally(link) })
                 }
             }
         }
@@ -112,7 +113,8 @@ Item {
             if (code !== 0 && root._loginUrl === "") {
                 let what = command[4] === "up" ? "connect" : "disconnect"
                 let msg  = root._output.trim().split("\n").slice(-2).join(" ") || `exit ${code}`
-                NotificationService.notify("Tailscale", `Couldn't ${what}: ${msg}`, Assets.tailscaleIcon, 5000, "", true)
+                NotificationService.notify({ source: "Tailscale", title: `Couldn't ${what}`, body: msg,
+                                             icon: Assets.tailscaleIcon, timeout: 5000, transient: true })
             }
             root._finish()
         }
@@ -124,7 +126,8 @@ Item {
         interval: 10000
         onTriggered: {
             if (root._loginUrl === "")
-                NotificationService.notify("Tailscale", "No answer from tailscale after 10 s", Assets.tailscaleIcon, 5000, "", true)
+                NotificationService.notify({ source: "Tailscale", title: "No answer", body: "tailscale didn't respond within 10 s",
+                                             icon: Assets.tailscaleIcon, timeout: 5000, transient: true })
             switchProc.running = false
         }
     }

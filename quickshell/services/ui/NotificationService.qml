@@ -15,11 +15,12 @@ Item {
     property int  minRemaining:   500
     property int  historyMax:     100
     property int  messagesMax:    20
+    property int  popupsMax:      5
     property bool dnd:            false
 
     // --- APP RULES ---
     // Add entries here to customize per-app notification behavior.
-    // match:     matched against appName and summary (case-insensitive)
+    // match:     matched against the app name and its desktop-entry hint (case-insensitive), never the summary
     // transient: if true, shows popup but never stores in history
     // icon:      overrides the resolved icon (use "" to keep default routing)
     // action:    Lua dispatcher expression run on click, before the app's own default action
@@ -31,6 +32,36 @@ Item {
             { match: "discord", icon: "discord", action: 'hl.dsp.workspace.toggle_special("Discord")' },
         ]
         mkdirProcess.running = true
+    }
+
+    // --- UNREAD ---
+    // Unread = history messages newer than the last time the center was open. That time is kept across reloads.
+    readonly property string _seenPath: _homeDir + "/.local/state/quickshell/notifications-seen"
+    property real lastSeen: 0
+
+    function _recountUnread() {
+        let n = 0;
+        for (let i = 0; i < historyList.count; i++) {
+            let msgs = historyList.get(i).messages;
+            for (let j = 0; j < msgs.count; j++) if (msgs.get(j).time > root.lastSeen) n++;
+        }
+        root.unreadCount = n;
+    }
+
+    function _markSeen() {
+        root.lastSeen = Date.now();
+        seenFile.setText(String(root.lastSeen));
+        root._recountUnread();
+    }
+
+    FileView {
+        id:          seenFile
+        path:        root._seenPath
+        printErrors: false
+        onLoaded: {
+            root.lastSeen = Number(text().trim()) || 0;
+            root._recountUnread();
+        }
     }
 
     // --- STATE ---
@@ -53,46 +84,79 @@ Item {
             centerVisible = false;
             return;
         }
+        // Opening and closing both count as seeing everything, so messages that came in while it was open aren't unread.
+        root._markSeen();
         if (centerVisible) {
-            unreadCount = 0;
             for (let key in root._popupTimers) root._stopPopupTimer(key);
             root.popupList.clear();
         }
     }
 
+    // Bumped every minute while the center is open, so relative times ("5m ago") keep up.
+    property int minuteTick: 0
+
+    Timer {
+        interval:    60000
+        running:     root.centerVisible
+        repeat:      true
+        onTriggered: root.minuteTick++
+    }
+
     // --- PERSISTENCE ---
     property string _historyPath: _homeDir + "/.local/share/quickshell/notifications.json"
 
+    // The history file is only opened once its folder exists, so it loads exactly once.
+    property bool _historyReady: false
+    property bool _loadFailed:   false
+
     Process {
         id:      mkdirProcess
-        command: ["mkdir", "-p", root._homeDir + "/.local/share/quickshell"]
-        onExited: historyFile.reload()
+        command: ["mkdir", "-p", root._homeDir + "/.local/share/quickshell", root._homeDir + "/.local/state/quickshell"]
+        onExited: root._historyReady = true
     }
 
     FileView {
-        id:   historyFile
-        path: root._historyPath
+        id:          historyFile
+        path:        root._historyReady ? root._historyPath : ""
+        printErrors: false
 
         onLoaded: {
+            let entries;
             try {
-                let entries = JSON.parse(historyFile.text());
-                root.historyList.clear();
-                for (let i = 0; i < entries.length; i++)
-                    root.historyList.append(root._loadEntry(entries[i]));
-                root.unreadCount = root.historyList.count;
+                entries = JSON.parse(historyFile.text());
+                if (!Array.isArray(entries)) throw new Error("not a list");
             } catch (e) {
-                console.log("[NotificationService] Failed to parse history file:", e);
+                // Saving over it would wipe the history: keep a copy and stop saving this session.
+                root._loadFailed = true;
+                console.warn("[NotificationService] notifications.json is unreadable; kept a .bad copy, not saving until fixed:", e);
+                Quickshell.execDetached(["cp", root._historyPath, root._historyPath + ".bad-" + Date.now()]);
+                return;
             }
+            root.historyList.clear();
+            // One bad entry is skipped; the rest still load.
+            for (let i = 0; i < entries.length; i++) {
+                try {
+                    root.historyList.append(root._loadEntry(entries[i]));
+                } catch (e) {
+                    console.warn("[NotificationService] skipped a broken history entry:", e);
+                }
+            }
+            root._recountUnread();
         }
 
         onLoadFailed: (error) => {
-            console.log("[NotificationService] History file not found, creating fresh.");
-            historyFile.setText("[]");
+            if (error === FileViewError.FileNotFound) {
+                historyFile.setText("[]");
+                return;
+            }
+            root._loadFailed = true;
+            console.warn("[NotificationService] couldn't read notifications.json, not saving until fixed:", error);
         }
     }
 
     // Loaded entries carry no live id (0 never matches one); savedId only re-links a notification carried over a reload; the old one-message-per-app shape becomes a single message
     function _loadEntry(e) {
+        if (!e || typeof e.appName !== "string") throw new Error("no appName");
         let hasDefault = root._resolveHasDefault(e.appName);
         let src = Array.isArray(e.messages) && e.messages.length > 0 ? e.messages : [e];
         let messages = src.map(m => ({
@@ -100,6 +164,7 @@ Item {
             "body":       String(m.body ?? ""),
             "icon":       String(m.icon ?? ""),
             "image":      String(m.image ?? ""),
+            "filePath":   root._cleanPath(m.filePath),
             "notifId":    0,
             "savedId":    Number(m.id ?? 0),
             "time":       Number(m.time ?? 0),
@@ -107,11 +172,12 @@ Item {
         }));
         let top = messages[0];
         return {
-            "appName":    String(e.appName),
+            "appName":    e.appName,
             "summary":    top.summary,
             "body":       top.body,
             "icon":       String(e.icon ?? top.icon),
             "image":      top.image,
+            "filePath":   top.filePath,
             "notifId":    0,
             "count":      messages.length,
             "time":       top.time,
@@ -125,7 +191,7 @@ Item {
         id:       saveDebounce
         interval: 500
         repeat:   false
-        onTriggered: root._saveHistory()
+        onTriggered: if (!root._loadFailed) root._saveHistory()
     }
 
     function _saveHistory() {
@@ -135,7 +201,8 @@ Item {
             let messages = [];
             for (let j = 0; j < item.messages.count; j++) {
                 let m = item.messages.get(j);
-                messages.push({ "id": m.notifId || m.savedId, "summary": m.summary, "body": m.body, "icon": m.icon, "image": m.image, "time": m.time });
+                messages.push({ "id": m.notifId || m.savedId, "summary": m.summary, "body": m.body, "icon": m.icon, "image": m.image,
+                                "filePath": m.filePath, "time": m.time });
             }
             entries.push({ "appName": item.appName, "icon": item.icon, "messages": messages });
         }
@@ -215,24 +282,24 @@ Item {
     }
 
     // --- RULES ---
-    function _ruleFor(n) {
-        let app = n.appName ? String(n.appName).toLowerCase() : "";
-        let sum = n.summary ? String(n.summary).toLowerCase() : "";
+    // One matcher for every use: the app name or the desktop-entry hint, never the summary (a browser
+    // notification that mentions "discord" isn't Discord).
+    function _rule(appName, desktopEntry) {
+        let app   = String(appName ?? "").toLowerCase();
+        let entry = String(desktopEntry ?? "").toLowerCase();
         for (let r = 0; r < root.appRules.length; r++) {
             let m = root.appRules[r].match.toLowerCase();
-            if (app.includes(m) || sum.includes(m)) return root.appRules[r];
+            if (app.includes(m) || (entry !== "" && entry.includes(m))) return root.appRules[r];
         }
         return null;
     }
 
+    function _ruleFor(n) {
+        return root._rule(n.appName, n.desktopEntry);
+    }
+
     function _resolveHasDefault(appName) {
-        let rawApp = String(appName).toLowerCase();
-        for (let r = 0; r < root.appRules.length; r++) {
-            let rule = root.appRules[r];
-            if (rule.action && rawApp.includes(rule.match.toLowerCase()))
-                return true;
-        }
-        return false;
+        return !!root._rule(appName, "")?.action;
     }
 
     function _defaultAction(n) {
@@ -251,8 +318,20 @@ Item {
             "icon":       root._resolveIcon(n, rule),
             "image":      root._resolveImage(n),
             "hasDefault": root._defaultAction(n) !== null || !!rule?.action,
-            "urgency":    Number(n.urgency)
+            "urgency":    Number(n.urgency),
+            "filePath":   root._filePath(n)
         };
+    }
+
+    // A received file's path (Taildrop sends it as x-taildrop-path), for the copy/open icons; "" otherwise.
+    function _filePath(n) {
+        let p = n.hints?.["x-taildrop-path"];
+        return typeof p === "string" && p.startsWith("/") ? root._cleanPath(p) : "";
+    }
+
+    // Drops the " (1958012 bytes)" tailscale appends to a received file's path (older script versions passed it on).
+    function _cleanPath(p) {
+        return String(p ?? "").replace(/\s+\(\d+\s+bytes\)\s*$/, "");
     }
 
     // --- SERVER ---
@@ -301,6 +380,7 @@ Item {
                     "body":       f.body,
                     "icon":       f.icon,
                     "image":      f.image,
+                    "filePath":   f.filePath,
                     "notifId":    id,
                     "savedId":    0,
                     "time":       Date.now(),
@@ -355,7 +435,7 @@ Item {
             let row = historyList.get(i);
             for (let j = 0; j < row.messages.count; j++) {
                 if (row.messages.get(j).notifId !== id) continue;
-                for (let k of ["summary", "body", "image", "hasDefault"]) {
+                for (let k of ["summary", "body", "image", "hasDefault", "filePath"]) {
                     row.messages.setProperty(j, k, f[k]);
                     if (j === 0) historyList.setProperty(i, k, f[k]);
                 }
@@ -380,7 +460,14 @@ Item {
                 break;
             }
         }
-        if (!found) popupList.append(Object.assign({ "count": 1 }, data));
+        if (!found) {
+            // At most popupsMax stack; the oldest makes room.
+            while (popupList.count >= root.popupsMax) {
+                root._stopPopupTimer(popupList.get(0).appName);
+                popupList.remove(0);
+            }
+            popupList.append(Object.assign({ "count": 1 }, data));
+        }
 
         root._stopPopupTimer(appName);
         if (ms > 0) {
@@ -456,16 +543,8 @@ Item {
         }
 
         // Not live (closed, or from before a restart): fall back to the app rule
-        if (optAppName) {
-            let rawApp = optAppName.toLowerCase();
-            for (let r = 0; r < root.appRules.length; r++) {
-                let rule = root.appRules[r];
-                if (rawApp.includes(rule.match.toLowerCase()) && rule.action) {
-                    HyprlandService.dispatch(rule.action);
-                    break;
-                }
-            }
-        }
+        let rule = optAppName ? root._rule(optAppName, "") : null;
+        if (rule?.action) HyprlandService.dispatch(rule.action);
         root.removeFromPopup(id);
     }
 
@@ -484,7 +563,6 @@ Item {
 
     // --- HISTORY ---
     function _addToHistory(appName, msg) {
-        root.unreadCount++;
         let hasDefault = msg.hasDefault || root._resolveHasDefault(appName);
         for (let i = 0; i < historyList.count; i++) {
             let row = historyList.get(i);
@@ -499,6 +577,7 @@ Item {
                 "summary":    msg.summary,
                 "body":       msg.body,
                 "image":      msg.image,
+                "filePath":   msg.filePath,
                 "notifId":    msg.notifId,
                 "count":      row.messages.count,
                 "time":       msg.time,
@@ -506,6 +585,7 @@ Item {
             });
             if (i > 0) historyList.move(i, 0, 1);
             root._dismissLive(dropped);
+            root._recountUnread();
             saveDebounce.restart();
             return;
         }
@@ -519,12 +599,14 @@ Item {
             "body":       msg.body,
             "icon":       msg.icon,
             "image":      msg.image,
+            "filePath":   msg.filePath,
             "notifId":    msg.notifId,
             "count":      1,
             "time":       msg.time,
             "hasDefault": hasDefault,
             "messages":   [msg]
         });
+        root._recountUnread();
         saveDebounce.restart();
     }
 
@@ -538,6 +620,7 @@ Item {
     function clearHistory() {
         root._dismissLive(Object.keys(root._live).map(Number));
         historyList.clear();
+        root._recountUnread();
         saveDebounce.restart();
     }
 
@@ -546,6 +629,7 @@ Item {
             if (historyList.get(i).appName === appName) {
                 root._dismissLive(root._rowIds(i));
                 historyList.remove(i);
+                root._recountUnread();
                 saveDebounce.restart();
                 return;
             }
@@ -568,46 +652,77 @@ Item {
                     "summary":    top.summary,
                     "body":       top.body,
                     "image":      top.image,
+                    "filePath":   top.filePath,
                     "notifId":    top.notifId,
                     "count":      row.messages.count,
                     "time":       top.time,
                     "hasDefault": row.hasDefault
                 });
             }
+            root._recountUnread();
             saveDebounce.restart();
             return;
         }
     }
 
     // --- PUBLIC API ---
-    // onClick: optional function run when the popup or its history card is clicked (this session only).
-    function notify(summary, body, icon, timeout, image, isTransient, onClick) {
-        timeout     = timeout     !== undefined ? timeout     : root.defaultTimeout;
-        image       = image       !== undefined ? image       : "";
-        isTransient = isTransient !== undefined ? isTransient : false;
-
-        let id   = --root._internalId;
-        if (typeof onClick === "function") root._internalActions[id] = onClick;
+    // Quickshell's own notifications. Options:
+    //   source:    who it's from ("VNC", "The Tower", "USB"...): its app name, so each source gets its own popup and card
+    //   title, body, icon, image
+    //   timeout:   ms (default defaultTimeout; 0 keeps it until dismissed)
+    //   transient: popup only, not saved to history
+    //   onClick:   function run when the popup or its card is clicked (this session only)
+    function notify(o) {
+        let source  = o.source ?? "Quickshell";
+        let timeout = o.timeout ?? root.defaultTimeout;
+        let id      = --root._internalId;
+        if (typeof o.onClick === "function") root._internalActions[id] = o.onClick;
         let data = {
-            "summary":    String(summary),
-            "body":       String(body),
-            "icon":       String(icon),
-            "image":      String(image),
-            "hasDefault": typeof onClick === "function",
+            "summary":    String(o.title ?? source),
+            "body":       String(o.body ?? ""),
+            "icon":       String(o.icon ?? ""),
+            "image":      String(o.image ?? ""),
+            "filePath":   "",
+            "hasDefault": typeof o.onClick === "function",
             "urgency":    1
         };
 
-        if (!root.dnd) root._showPopup(Object.assign({ "appName": "Quickshell", "notifId": id }, data), timeout);
-        if (!isTransient) root._addToHistory("Quickshell", {
+        if (!root.dnd) root._showPopup(Object.assign({ "appName": source, "notifId": id }, data), timeout);
+        if (!o.transient) root._addToHistory(source, {
             "summary":    data.summary,
             "body":       data.body,
             "icon":       data.icon,
             "image":      data.image,
+            "filePath":   "",
             "notifId":    id,
             "savedId":    0,
             "time":       Date.now(),
             "hasDefault": data.hasDefault
         });
+    }
+
+    // --- FILE ACTIONS (Taildrop) ---
+    // The path is always passed as an argument, never spliced into a shell string.
+    function isImage(path) {
+        return /\.(png|jpe?g|gif|webp|svg)$/i.test(path);
+    }
+
+    function copyPath(path) {
+        Quickshell.execDetached(["wl-copy", "--", path]);
+    }
+
+    function copyImage(path) {
+        let ext  = (path.match(/\.(\w+)$/)?.[1] ?? "png").toLowerCase();
+        let mime = ext === "jpg" ? "jpeg" : ext === "svg" ? "svg+xml" : ext;
+        Quickshell.execDetached(["sh", "-c", 'wl-copy --type "image/$2" < "$1"', "sh", path, mime]);
+    }
+
+    function openFolder(path) {
+        Quickshell.execDetached(["xdg-open", path.slice(0, path.lastIndexOf("/")) || "/"]);
+    }
+
+    function openFile(path) {
+        Quickshell.execDetached(["xdg-open", path]);
     }
 
     // Click handlers for internal notifications, by their (negative) id.
