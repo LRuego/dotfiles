@@ -180,12 +180,13 @@ Item {
             previewImage = n.image;
         }
 
-        // 2. Absolute path in body text (e.g. Satty: 'Saved to "/home/..."')
+        // 2. Local path in body text (e.g. Satty: 'Saved to "/home/..."'); must start a word so URLs never match
         if (previewImage === "") {
             let bodyStr = String(n.body);
             let match   = bodyStr.match(/"(\/[^"]+\.(?:jpg|jpeg|png|gif|webp|svg|ppm))"/i)
-                       || bodyStr.match(/(\/\S+\.(?:jpg|jpeg|png|gif|webp|svg|ppm))/i);
-            if (match) previewImage = match[1];
+                       || bodyStr.match(/(?:^|\s)(\/[^\s"]+\.(?:jpg|jpeg|png|gif|webp|svg|ppm))/i);
+            if (match && (root._homeDir === "" || match[1].startsWith(root._homeDir + "/")))
+                previewImage = match[1];
         }
 
         // 3. image-path hint

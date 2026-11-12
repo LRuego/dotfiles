@@ -151,7 +151,7 @@ Rectangle {
             width:             parent.width
             height:            120
             source:            root.image !== "" ? (root.image.startsWith("/") ? "file://" + root.image : root.image) : ""
-            visible:           root.image !== ""
+            visible:           root.image !== "" && status !== Image.Error
             fillMode:          Image.PreserveAspectCrop
             autoTransform:     true
             sourceSize.width:  width * 2
