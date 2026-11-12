@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Yazi (folders)
+Comment=Opens folders in yazi inside ghostty; the folder default in mimeapps.list
+Exec=ghostty --confirm-close-surface=false -e yazi %f
+Terminal=false
+Type=Application
+Icon=yazi
+MimeType=inode/directory;
+NoDisplay=true

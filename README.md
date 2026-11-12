@@ -50,7 +50,7 @@ Built with a custom QML-based shell for high-performance and deep system integra
 *   `nvim/`: Neovim Lua configuration.
 *   `ghostty/`: Terminal emulator config.
 *   `.zshrc`: Shell configuration.
-*   `yazi/`: TUI file manager config.
+*   `yazi/`: TUI file manager config. `yazi-folder.desktop` makes yazi (in ghostty) the folder default, so `xdg-open <folder>` and apps' "open folder" use it; Save/Open dialogs use it through `xdg-desktop-portal-termfilechooser`.
 *   `zathura/`: PDF viewer config.
 *   `wayvnc/`: VNC server config (address/port) for `systemd/user/wayvnc.service`.
 *   [`SYMLINKS.md`](SYMLINKS.md): where each of these is linked on the system.

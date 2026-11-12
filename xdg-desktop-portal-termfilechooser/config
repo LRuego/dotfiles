@@ -1,6 +1,6 @@
 [filechooser]
 cmd=yazi-wrapper.sh
 default_dir=$HOME
-env=TERMCMD=ghostty --title=termfilechooser -e
+env=TERMCMD=ghostty --title=termfilechooser --confirm-close-surface=false -e
 open_mode=suggested
 save_mode=suggested

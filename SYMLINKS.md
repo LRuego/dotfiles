@@ -28,6 +28,7 @@ Repo paths (relative to this directory) and where they are linked on the system.
 | `zathura/atheme` | `~/.config/zathura/atheme` |
 | `eza/theme.yml` | `~/.config/eza/theme.yml` |
 | `feh/feh.desktop` | `~/.local/share/applications/feh.desktop` (runs `feh-fit`) |
+| `yazi/yazi-folder.desktop` | `~/.local/share/applications/yazi-folder.desktop` (folder default: `xdg-mime default yazi-folder.desktop inode/directory`) |
 | `systemd/user/bt-agent.service` | `~/.config/systemd/user/bt-agent.service` |
 | `systemd/user/qalc-rates.service` | `~/.config/systemd/user/qalc-rates.service` |
 | `systemd/user/qalc-rates.timer` | `~/.config/systemd/user/qalc-rates.timer` |

@@ -30,7 +30,7 @@ hl.monitor({ output = "HDMI-A-1", mode = "1920x1080", position = "1920x0", scale
 ---------------------
 
 local terminal          = "ghostty"
-local fileManager       = "ghostty -e yazi"
+local fileManager       = "ghostty --confirm-close-surface=false -e yazi"
 local backupFileManager = "nemo"
 
 
