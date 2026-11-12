@@ -239,6 +239,7 @@ PanelWindow {
                     time:       model.time
                     notifId:    model.notifId    ?? -1
                     hasDefault: model.hasDefault ?? false
+                    messages:   model.messages
                 }
 
                 displaced: Transition {

@@ -541,6 +541,33 @@ Item {
         }
     }
 
+    // Removes one message from an app's card; the card goes when its last message does
+    function dismissMessage(appName, index) {
+        for (let i = 0; i < historyList.count; i++) {
+            let row = historyList.get(i);
+            if (row.appName !== appName) continue;
+            if (index < 0 || index >= row.messages.count) return;
+            root._dismissLive([row.messages.get(index).notifId]);
+            row.messages.remove(index);
+            if (row.messages.count === 0) {
+                historyList.remove(i);
+            } else {
+                let top = row.messages.get(0);
+                historyList.set(i, {
+                    "summary":    top.summary,
+                    "body":       top.body,
+                    "image":      top.image,
+                    "notifId":    top.notifId,
+                    "count":      row.messages.count,
+                    "time":       top.time,
+                    "hasDefault": row.hasDefault
+                });
+            }
+            saveDebounce.restart();
+            return;
+        }
+    }
+
     // --- PUBLIC API ---
     function notify(summary, body, icon, timeout, image, isTransient) {
         timeout     = timeout     !== undefined ? timeout     : root.defaultTimeout;
