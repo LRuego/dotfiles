@@ -14,6 +14,7 @@ Item {
     property int  defaultTimeout: 5000
     property int  minRemaining:   500
     property int  historyMax:     100
+    property int  messagesMax:    20
     property bool dnd:            false
 
     // --- APP RULES ---
@@ -21,7 +22,7 @@ Item {
     // match:     matched against appName and summary (case-insensitive)
     // transient: if true, shows popup but never stores in history
     // icon:      overrides the resolved icon (use "" to keep default routing)
-    // action:    Lua dispatcher expression to run if app lacks native click support
+    // action:    Lua dispatcher expression run on click, before the app's own default action
     property var appRules: []
 
     Component.onCompleted: {
@@ -37,23 +38,19 @@ Item {
     property ListModel historyList:   ListModel {}
     property bool      centerVisible: false
     property int       unreadCount:   0
-    property var       _activeNotifs: []
-    property int       _idCounter:    9000
     property string    _homeDir:      Quickshell.env("HOME") || ""
-    property var       _activeTimers:  ({})
-    property var       _activeActions: ({})
-    property var       _fallbackActions: ({})
-    property var       _timerStarted:  ({})
-    property var       _timerElapsed:  ({})
+
+    // Live D-Bus notifications by id: { n, ruleAction }
+    property var _live:        ({})
+    // Popup timers by appName: { timer, remaining, startedAt }
+    property var _popupTimers: ({})
+    // Internal notify() ids count down so they never collide with D-Bus ids
+    property int _internalId:  0
 
     onCenterVisibleChanged: {
         if (centerVisible) {
             unreadCount = 0;
-            for (let key in root._activeTimers) {
-                let t = root._activeTimers[key];
-                if (t) t.stop();
-                root._activeTimers[key] = null;
-            }
+            for (let key in root._popupTimers) root._stopPopupTimer(key);
             root.popupList.clear();
         }
     }
@@ -75,12 +72,8 @@ Item {
             try {
                 let entries = JSON.parse(historyFile.text());
                 root.historyList.clear();
-                for (let i = 0; i < entries.length; i++) {
-                    let e = entries[i];
-                    // Re-derive hasDefault from appRules — not persisted to JSON
-                    e.hasDefault = root._resolveHasDefault(e.appName);
-                    root.historyList.append(e);
-                }
+                for (let i = 0; i < entries.length; i++)
+                    root.historyList.append(root._loadEntry(entries[i]));
                 root.unreadCount = root.historyList.count;
             } catch (e) {
                 console.log("[NotificationService] Failed to parse history file:", e);
@@ -91,6 +84,35 @@ Item {
             console.log("[NotificationService] History file not found, creating fresh.");
             historyFile.setText("[]");
         }
+    }
+
+    // Loaded entries carry no live id (0 never matches one); savedId only re-links a notification carried over a reload; the old one-message-per-app shape becomes a single message
+    function _loadEntry(e) {
+        let hasDefault = root._resolveHasDefault(e.appName);
+        let src = Array.isArray(e.messages) && e.messages.length > 0 ? e.messages : [e];
+        let messages = src.map(m => ({
+            "summary":    String(m.summary ?? ""),
+            "body":       String(m.body ?? ""),
+            "icon":       String(m.icon ?? ""),
+            "image":      String(m.image ?? ""),
+            "notifId":    0,
+            "savedId":    Number(m.id ?? 0),
+            "time":       Number(m.time ?? 0),
+            "hasDefault": hasDefault
+        }));
+        let top = messages[0];
+        return {
+            "appName":    String(e.appName),
+            "summary":    top.summary,
+            "body":       top.body,
+            "icon":       String(e.icon ?? top.icon),
+            "image":      top.image,
+            "notifId":    0,
+            "count":      messages.length,
+            "time":       top.time,
+            "hasDefault": hasDefault,
+            "messages":   messages
+        };
     }
 
     // Debounced save — batches rapid writes into one disk operation
@@ -105,17 +127,12 @@ Item {
         let entries = [];
         for (let i = 0; i < historyList.count; i++) {
             let item = historyList.get(i);
-            entries.push({
-                "appName":    item.appName,
-                "summary":    item.summary,
-                "body":       item.body,
-                "icon":       item.icon,
-                "image":      item.image,
-                "notifId":    item.notifId,
-                "count":      item.count,
-                "time":       item.time,
-                "hasDefault": item.hasDefault ?? false
-            });
+            let messages = [];
+            for (let j = 0; j < item.messages.count; j++) {
+                let m = item.messages.get(j);
+                messages.push({ "id": m.notifId || m.savedId, "summary": m.summary, "body": m.body, "icon": m.icon, "image": m.image, "time": m.time });
+            }
+            entries.push({ "appName": item.appName, "icon": item.icon, "messages": messages });
         }
         historyFile.setText(JSON.stringify(entries, null, 2));
     }
@@ -124,12 +141,8 @@ Item {
     Component {
         id: timerComponent
         Timer {
-            property int notifId: -1
-            running:  true
-            onTriggered: {
-                root.dismiss(notifId);
-                destroy();
-            }
+            property string appName: ""
+            onTriggered: root._popupTimeout(appName)
         }
     }
 
@@ -195,6 +208,47 @@ Item {
         return previewImage;
     }
 
+    // --- RULES ---
+    function _ruleFor(n) {
+        let app = n.appName ? String(n.appName).toLowerCase() : "";
+        let sum = n.summary ? String(n.summary).toLowerCase() : "";
+        for (let r = 0; r < root.appRules.length; r++) {
+            let m = root.appRules[r].match.toLowerCase();
+            if (app.includes(m) || sum.includes(m)) return root.appRules[r];
+        }
+        return null;
+    }
+
+    function _resolveHasDefault(appName) {
+        let rawApp = String(appName).toLowerCase();
+        for (let r = 0; r < root.appRules.length; r++) {
+            let rule = root.appRules[r];
+            if (rule.action && rawApp.includes(rule.match.toLowerCase()))
+                return true;
+        }
+        return false;
+    }
+
+    function _defaultAction(n) {
+        let actions = n.actions || [];
+        for (let i = 0; i < actions.length; i++)
+            if (actions[i].identifier === "default") return actions[i];
+        return null;
+    }
+
+    // Display fields for a live notification
+    function _fieldsFor(n) {
+        let rule = root._ruleFor(n);
+        return {
+            "summary":    String(n.summary),
+            "body":       String(n.body),
+            "icon":       root._resolveIcon(n, rule),
+            "image":      root._resolveImage(n),
+            "hasDefault": root._defaultAction(n) !== null || !!rule?.action,
+            "urgency":    Number(n.urgency)
+        };
+    }
+
     // --- SERVER ---
     NotificationServer {
         id: server
@@ -204,160 +258,192 @@ Item {
         actionsSupported:     true
 
         onNotification: n => {
-            root._activeNotifs.push(n);
-            n.closed.connect(() => root.removeFromPopup(n.id));
+            n.tracked = true;
+            let id = Number(n.id);
 
-            let isTransientHint = (n.hints && n.hints["transient"]) ? true : false;
-            let rawAppName      = n.appName ? String(n.appName).toLowerCase() : "";
-            let rawSummary      = n.summary ? String(n.summary).toLowerCase() : "";
+            // Carried over from before a Quickshell reload: track it again silently and re-link its history entry
+            if (n.lastGeneration) {
+                root._live[id] = { "n": n, "ruleAction": root._ruleFor(n)?.action ?? "" };
+                root._watch(id, n);
+                root._relink(id, String(n.summary));
+                return;
+            }
 
-            // --- APP RULES LOOKUP ---
-            let rule = null;
-            let checkApp = rawAppName.toLowerCase();
-            let checkSum = rawSummary.toLowerCase();
-            for (let r = 0; r < root.appRules.length; r++) {
-                let m = root.appRules[r].match.toLowerCase();
-                if (checkApp.includes(m) || checkSum.includes(m)) {
-                    rule = root.appRules[r];
-                    break;
+            // Replacement of a live notification: refresh in place, never count it as new
+            let existing = root._live[id];
+            if (existing) {
+                if (existing.n !== n) {
+                    existing.n = n;
+                    root._watch(id, n);
                 }
-            }
-            if (rule?.transient) isTransientHint = true;
-
-            // Capitalize once, use everywhere
-            let appName      = n.appName ? String(n.appName).charAt(0).toUpperCase() + String(n.appName).slice(1) : "Unknown";
-            let safeIconPath = root._resolveIcon(n, rule);
-            let previewImage = root._resolveImage(n);
-            let ms           = n.expireTimeout <= 0 ? root.defaultTimeout : n.expireTimeout;
-            let urgency      = (n.hints && n.hints["urgency"] !== undefined) ? Number(n.hints["urgency"]) : 1;
-
-            // Store actions separately — arrays can't go in ListModel
-            let hasDefault = false;
-            if (n.actions && n.actions.length > 0) {
-                root._activeActions[Number(n.id)] = n.actions;
-                for (let a = 0; a < n.actions.length; a++) {
-                    if (n.actions[a].identifier === "default") {
-                        hasDefault = true;
-                        break;
-                    }
-                }
+                root._refresh(id);
+                return;
             }
 
-            // Fallback for whitelisted apps (prioritize our action over potentially broken native ones)
-            if (rule && rule.action) {
-                hasDefault = true;
-                root._fallbackActions[Number(n.id)] = rule.action;
-            }
+            let rule = root._ruleFor(n);
+            root._live[id] = { "n": n, "ruleAction": rule?.action ?? "" };
+            root._watch(id, n);
 
-            // Always add to history unless transient
-            if (!isTransientHint) {
-                root._addToHistory({
-                    "summary": String(n.summary),
-                    "body":    String(n.body),
-                    "icon":    safeIconPath,
-                    "image":   previewImage,
-                    "appName": appName,
-                    "notifId": Number(n.id)
+            let f        = root._fieldsFor(n);
+            let appName  = n.appName ? String(n.appName).charAt(0).toUpperCase() + String(n.appName).slice(1) : "Unknown";
+            let critical = n.urgency === NotificationUrgency.Critical;
+            let ms       = critical ? 0 : (n.expireTimeout > 0 ? n.expireTimeout : (n.expireTimeout === 0 ? 0 : root.defaultTimeout));
+
+            if (!(n.transient || n.hints?.["transient"] || rule?.transient)) {
+                root._addToHistory(appName, {
+                    "summary":    f.summary,
+                    "body":       f.body,
+                    "icon":       f.icon,
+                    "image":      f.image,
+                    "notifId":    id,
+                    "savedId":    0,
+                    "time":       Date.now(),
+                    "hasDefault": f.hasDefault
                 });
             }
 
-            // Skip popups entirely when DND is on
-            if (root.dnd) return;
+            if (root.dnd && !critical) return;
+            root._showPopup(Object.assign({ "appName": appName, "notifId": id }, f), ms);
+        }
+    }
 
-            // --- POPUP: group by appName ---
-            let found = false;
-            for (let i = 0; i < popupList.count; i++) {
-                let item = popupList.get(i);
-                if (item.appName === appName) {
-                    popupList.setProperty(i, "summary",    String(n.summary));
-                    popupList.setProperty(i, "body",       String(n.body));
-                    popupList.setProperty(i, "icon",       safeIconPath);
-                    popupList.setProperty(i, "image",      previewImage);
-                    popupList.setProperty(i, "count",      item.count + 1);
-                    popupList.setProperty(i, "notifId",    Number(n.id));
-                    popupList.setProperty(i, "hasDefault", hasDefault);
-                    popupList.setProperty(i, "urgency",    urgency);
-                    let existingTimer = root._activeTimers[appName];
-                    if (existingTimer) {
-                        existingTimer.notifId  = Number(n.id);
-                        existingTimer.interval = ms;
-                        existingTimer.restart();
-                        root._timerStarted[appName] = Date.now();
-                        root._timerElapsed[appName] = 0;
-                    }
-                    found = true;
-                    break;
-                }
+    // Follow in-place updates and closes for one live notification
+    function _watch(id, n) {
+        let refresh = () => root._refresh(id);
+        n.summaryChanged.connect(refresh);
+        n.bodyChanged.connect(refresh);
+        n.appIconChanged.connect(refresh);
+        n.imageChanged.connect(refresh);
+        n.closed.connect(reason => {
+            if (root._live[id]?.n !== n) return;
+            delete root._live[id];
+            root.removeFromPopup(id);
+        });
+    }
+
+    // Ids restart after a full restart, so the summary has to match too.
+    function _relink(id, summary) {
+        for (let i = 0; i < historyList.count; i++) {
+            let row = historyList.get(i);
+            for (let j = 0; j < row.messages.count; j++) {
+                let m = row.messages.get(j);
+                if (m.savedId !== id || m.summary !== summary) continue;
+                row.messages.setProperty(j, "notifId", id);
+                if (j === 0) historyList.setProperty(i, "notifId", id);
+                return;
             }
+        }
+    }
 
-            if (!found && !root.centerVisible) {
-                popupList.append({
-                    "summary":    String(n.summary),
-                    "body":       String(n.body),
-                    "icon":       safeIconPath,
-                    "image":      previewImage,
-                    "appName":    appName,
-                    "notifId":    Number(n.id),
-                    "count":      1,
-                    "hasDefault": hasDefault,
-                    "urgency":    urgency
-                });
-                let t = timerComponent.createObject(root, {
-                    "notifId":  Number(n.id),
-                    "interval": ms
-                });
-                root._activeTimers[appName] = t;
-                root._timerStarted[appName] = Date.now();
-                root._timerElapsed[appName] = 0;
+    function _refresh(id) {
+        let rec = root._live[id];
+        if (!rec) return;
+        let f = root._fieldsFor(rec.n);
+        for (let i = 0; i < popupList.count; i++) {
+            if (popupList.get(i).notifId === id) {
+                for (let k in f) popupList.setProperty(i, k, f[k]);
+                break;
+            }
+        }
+        for (let i = 0; i < historyList.count; i++) {
+            let row = historyList.get(i);
+            for (let j = 0; j < row.messages.count; j++) {
+                if (row.messages.get(j).notifId !== id) continue;
+                for (let k of ["summary", "body", "image", "hasDefault"]) {
+                    row.messages.setProperty(j, k, f[k]);
+                    if (j === 0) historyList.setProperty(i, k, f[k]);
+                }
+                saveDebounce.restart();
+                return;
+            }
+        }
+    }
+
+    // --- POPUPS ---
+    // Shows or merges the popup for data.appName; ms <= 0 keeps it until dismissed
+    function _showPopup(data, ms) {
+        if (root.centerVisible) return;
+        let appName = data.appName;
+        let found = false;
+        for (let i = 0; i < popupList.count; i++) {
+            let item = popupList.get(i);
+            if (item.appName === appName) {
+                for (let k in data) popupList.setProperty(i, k, data[k]);
+                popupList.setProperty(i, "count", item.count + 1);
+                found = true;
+                break;
+            }
+        }
+        if (!found) popupList.append(Object.assign({ "count": 1 }, data));
+
+        root._stopPopupTimer(appName);
+        if (ms > 0) {
+            let t = timerComponent.createObject(root, { "appName": appName, "interval": ms });
+            root._popupTimers[appName] = { "timer": t, "remaining": ms, "startedAt": Date.now() };
+            t.start();
+        }
+    }
+
+    function _stopPopupTimer(appName) {
+        let entry = root._popupTimers[appName];
+        if (!entry) return;
+        entry.timer.stop();
+        entry.timer.destroy();
+        delete root._popupTimers[appName];
+    }
+
+    // Timeout only hides the popup; the notification stays live in the center
+    function _popupTimeout(appName) {
+        root._stopPopupTimer(appName);
+        for (let i = 0; i < popupList.count; i++) {
+            if (popupList.get(i).appName === appName) {
+                popupList.remove(i);
+                return;
+            }
+        }
+    }
+
+    function removeFromPopup(id) {
+        for (let i = 0; i < popupList.count; i++) {
+            if (popupList.get(i).notifId === id) {
+                root._stopPopupTimer(popupList.get(i).appName);
+                popupList.remove(i);
+                return;
             }
         }
     }
 
     // --- HOVER PAUSE/RESUME ---
     function pauseTimer(appName) {
-        let t = root._activeTimers[appName];
-        if (t && t.running) {
-            let elapsed = Date.now() - (root._timerStarted[appName] || Date.now());
-            root._timerElapsed[appName] = (root._timerElapsed[appName] || 0) + elapsed;
-            t.stop();
+        let entry = root._popupTimers[appName];
+        if (entry && entry.timer.running) {
+            entry.remaining -= Date.now() - entry.startedAt;
+            entry.timer.stop();
         }
     }
 
     function resumeTimer(appName) {
-        let t = root._activeTimers[appName];
-        if (t && !t.running) {
-            let elapsed   = root._timerElapsed[appName] || 0;
-            let remaining = Math.max(root.minRemaining, t.interval - elapsed);
-            t.interval  = remaining;
-            root._timerStarted[appName] = Date.now();
-            t.start();
+        let entry = root._popupTimers[appName];
+        if (entry && !entry.timer.running) {
+            entry.timer.interval = Math.max(root.minRemaining, entry.remaining);
+            entry.startedAt = Date.now();
+            entry.timer.start();
         }
     }
 
     // --- ACTION INVOCATION ---
     function invokeDefault(id, optAppName) {
-        // 1. Check for whitelisted fallback override first (Active Popup/Session)
-        let fallback = root._fallbackActions[id];
-        if (fallback) {
-            HyprlandService.dispatch(fallback);
-            root.dismiss(id);
+        let rec = root._live[id];
+        if (rec) {
+            if (rec.ruleAction) HyprlandService.dispatch(rec.ruleAction);
+            let action = root._defaultAction(rec.n);
+            if (action) action.invoke();
+            if (rec.n.resident) root.removeFromPopup(id);
+            else root.dismiss(id);
             return;
         }
 
-        // 2. Native D-Bus actions
-        let actions = root._activeActions[id];
-        if (actions) {
-            for (let i = 0; i < actions.length; i++) {
-                if (actions[i].identifier === "default") {
-                    actions[i].invoke();
-                    root.dismiss(id);
-                    return;
-                }
-            }
-        }
-
-        // 3. Deep Fallback: If notifId is invalid (e.g. after shell restart or dismissed popup)
-        // check if the appName has a whitelisted action rule.
+        // Not live (closed, or from before a restart): fall back to the app rule
         if (optAppName) {
             let rawApp = optAppName.toLowerCase();
             for (let r = 0; r < root.appRules.length; r++) {
@@ -368,61 +454,77 @@ Item {
                 }
             }
         }
+        root.removeFromPopup(id);
+    }
 
-        root.dismiss(id);
+    function dismiss(id) {
+        root.removeFromPopup(id);
+        let rec = root._live[id];
+        if (rec) rec.n.dismiss();
+    }
+
+    function _dismissLive(ids) {
+        for (let i = 0; i < ids.length; i++) {
+            let rec = root._live[ids[i]];
+            if (rec) rec.n.dismiss();
+        }
     }
 
     // --- HISTORY ---
-    function _resolveHasDefault(appName) {
-        let rawApp = appName.toLowerCase();
-        for (let r = 0; r < root.appRules.length; r++) {
-            let rule = root.appRules[r];
-            if (rule.action && rawApp.includes(rule.match.toLowerCase()))
-                return true;
-        }
-        return false;
-    }
-
-    function _addToHistory(data) {
+    function _addToHistory(appName, msg) {
         root.unreadCount++;
-        let hasDefault = data.hasDefault || root._resolveHasDefault(data.appName);
+        let hasDefault = msg.hasDefault || root._resolveHasDefault(appName);
         for (let i = 0; i < historyList.count; i++) {
-            let item = historyList.get(i);
-            if (item.appName === data.appName) {
-                let updatedCount = item.count + 1;
-                let existingIcon = item.icon;
-                historyList.remove(i);
-                historyList.insert(0, {
-                    "appName":    data.appName,
-                    "summary":    data.summary,
-                    "body":       data.body,
-                    "icon":       existingIcon,
-                    "image":      data.image,
-                    "notifId":    data.notifId,
-                    "count":      updatedCount,
-                    "time":       Date.now(),
-                    "hasDefault": hasDefault
-                });
-                saveDebounce.restart();
-                return;
+            let row = historyList.get(i);
+            if (row.appName !== appName) continue;
+            row.messages.insert(0, msg);
+            let dropped = [];
+            while (row.messages.count > root.messagesMax) {
+                dropped.push(row.messages.get(row.messages.count - 1).notifId);
+                row.messages.remove(row.messages.count - 1);
             }
+            historyList.set(i, {
+                "summary":    msg.summary,
+                "body":       msg.body,
+                "image":      msg.image,
+                "notifId":    msg.notifId,
+                "count":      row.messages.count,
+                "time":       msg.time,
+                "hasDefault": hasDefault
+            });
+            if (i > 0) historyList.move(i, 0, 1);
+            root._dismissLive(dropped);
+            saveDebounce.restart();
+            return;
         }
-        if (historyList.count >= root.historyMax) historyList.remove(historyList.count - 1);
+        if (historyList.count >= root.historyMax) {
+            root._dismissLive(root._rowIds(historyList.count - 1));
+            historyList.remove(historyList.count - 1);
+        }
         historyList.insert(0, {
-            "appName":    data.appName,
-            "summary":    data.summary,
-            "body":       data.body,
-            "icon":       data.icon,
-            "image":      data.image,
-            "notifId":    data.notifId,
+            "appName":    appName,
+            "summary":    msg.summary,
+            "body":       msg.body,
+            "icon":       msg.icon,
+            "image":      msg.image,
+            "notifId":    msg.notifId,
             "count":      1,
-            "time":       Date.now(),
-            "hasDefault": hasDefault
+            "time":       msg.time,
+            "hasDefault": hasDefault,
+            "messages":   [msg]
         });
         saveDebounce.restart();
     }
 
+    function _rowIds(index) {
+        let ids = [];
+        let messages = historyList.get(index).messages;
+        for (let j = 0; j < messages.count; j++) ids.push(messages.get(j).notifId);
+        return ids;
+    }
+
     function clearHistory() {
+        root._dismissLive(Object.keys(root._live).map(Number));
         historyList.clear();
         saveDebounce.restart();
     }
@@ -430,41 +532,12 @@ Item {
     function dismissHistory(appName) {
         for (let i = 0; i < historyList.count; i++) {
             if (historyList.get(i).appName === appName) {
+                root._dismissLive(root._rowIds(i));
                 historyList.remove(i);
                 saveDebounce.restart();
                 return;
             }
         }
-    }
-
-    // --- POPUP MANAGEMENT ---
-    function removeFromPopup(id) {
-        for (let i = 0; i < popupList.count; i++) {
-            if (popupList.get(i).notifId === id) {
-                let timerKey = popupList.get(i).appName;
-                popupList.remove(i);
-                root._activeTimers[timerKey] = null;
-                root._timerStarted[timerKey] = null;
-                root._timerElapsed[timerKey] = null;
-                break;
-            }
-        }
-        // Always clean up actions regardless of popup state
-        root._activeActions[id] = null;
-        let exists = root._activeNotifs.some(n => n.id === id);
-        if (exists) root._activeNotifs = root._activeNotifs.filter(n => n.id !== id);
-    }
-
-    function dismiss(id) {
-        root.removeFromPopup(id);
-        let nObj = null;
-        for (let i = 0; i < root._activeNotifs.length; i++) {
-            if (root._activeNotifs[i].id === id) {
-                nObj = root._activeNotifs[i];
-                break;
-            }
-        }
-        if (nObj && typeof nObj.dismiss === "function") nObj.dismiss();
     }
 
     // --- PUBLIC API ---
@@ -473,53 +546,26 @@ Item {
         image       = image       !== undefined ? image       : "";
         isTransient = isTransient !== undefined ? isTransient : false;
 
-        let id      = ++root._idCounter;
-        let appName = "Quickshell";
-        let data    = {
+        let id   = --root._internalId;
+        let data = {
             "summary":    String(summary),
             "body":       String(body),
             "icon":       String(icon),
             "image":      String(image),
-            "appName":    appName,
-            "notifId":    id,
-            "count":      1,
             "hasDefault": false,
             "urgency":    1
         };
 
-        if (!root.dnd && !root.centerVisible) {
-            // Group with existing Quickshell popup if present
-            let found = false;
-            for (let i = 0; i < popupList.count; i++) {
-                let item = popupList.get(i);
-                if (item.appName === appName) {
-                    popupList.setProperty(i, "summary", data.summary);
-                    popupList.setProperty(i, "body",    data.body);
-                    popupList.setProperty(i, "icon",    data.icon);
-                    popupList.setProperty(i, "image",   data.image);
-                    popupList.setProperty(i, "count",   item.count + 1);
-                    popupList.setProperty(i, "notifId", id);
-                    let existingTimer = root._activeTimers[appName];
-                    if (existingTimer) {
-                        existingTimer.notifId  = id;
-                        existingTimer.interval = timeout;
-                        existingTimer.restart();
-                        root._timerStarted[appName] = Date.now();
-                        root._timerElapsed[appName] = 0;
-                    }
-                    found = true;
-                    break;
-                }
-            }
-            if (!found) {
-                root.popupList.append(data);
-                let t = timerComponent.createObject(root, { "notifId": id, "interval": timeout });
-                root._activeTimers[appName] = t;
-                root._timerStarted[appName] = Date.now();
-                root._timerElapsed[appName] = 0;
-            }
-        }
-
-        if (!isTransient) root._addToHistory(data);
+        if (!root.dnd) root._showPopup(Object.assign({ "appName": "Quickshell", "notifId": id }, data), timeout);
+        if (!isTransient) root._addToHistory("Quickshell", {
+            "summary":    data.summary,
+            "body":       data.body,
+            "icon":       data.icon,
+            "image":      data.image,
+            "notifId":    id,
+            "savedId":    0,
+            "time":       Date.now(),
+            "hasDefault": false
+        });
     }
 }

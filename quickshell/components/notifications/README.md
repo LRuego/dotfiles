@@ -31,20 +31,23 @@ pacman -Sl    ┘                 → aurUpdates    ├─→ UpdatesSection →
 - **App grouping** — multiple notifications from the same app stack into one card with a badge counter instead of flooding the screen
 - **Hover pause** — hovering a card pauses its dismiss timer and resumes from where it left off when you leave
 - **Image previews** — automatically detects and displays images from screenshots (Satty), file transfers (Taildrop), and `image-path` hints
-- **Urgency styling** — critical notifications (`urgency = 2`) render with a red border via `Theme.urgent`
+- **Urgency styling** — critical notifications (`urgency = 2`) render with a red border via `Theme.urgent`, stay until dismissed and show even under DND
+- **Expiry** — the app's timeout is honoured (`0` = stays until dismissed, `-1` = `defaultTimeout`); a timeout only hides the popup, the notification stays live and clickable in the center
+- **Updates in place** — an app replacing its notification (progress, now playing, `notify-send -r`) refreshes the card without counting as new
 - **Left click** — invokes the notification's default action if one exists (e.g. opens the relevant app/conversation)
 - **Right click** — dismisses the card immediately
 - **Transient support** — notifications marked transient show as popups but are never stored in history
-- **DND mode** — set `NotificationService.dnd = true` to suppress all popups while still logging to history
+- **DND mode** — set `NotificationService.dnd = true` to suppress non-critical popups while still logging to history
 
 ### Notification Center
 - Right-side panel that slides in with a fade + spring animation
-- Grouped by app — each app shows its latest message, summary, and a count badge
+- Grouped by app — each app shows its latest message, summary, and a count badge; the service keeps up to `messagesMax` messages per app
 - **Newest-first history ordering** — newest notifications (or updates to existing ones) jump to the top of the list
 - Unread count badge in header — always live, reflects current history count
 - Scrollable list for large history
 - "Clear all" button wipes history and persists the change
-- **Left click** — invokes the notification's default action if one exists (with rule fallback for apps like Discord)
+- **Left click** — runs the app rule's action (e.g. the Discord workspace) and the notification's own default action while it is still live; after it closes or a restart only the rule action is left
+- **Closing** — dismissing a card or clearing history closes its live notifications for the sending app too
 - **Right click** — dismisses a history card immediately — no dismiss button
 - **Relative timestamps** — history cards show human-readable relative times (e.g. "5m ago", "2h ago")
 - Image preview with "Image deleted" fallback if the file no longer exists
@@ -83,8 +86,9 @@ All tunable values live at the top of `NotificationService.qml`:
 |---|---|---|
 | `defaultTimeout` | `5000` | Popup duration in ms when app sends no expiry |
 | `minRemaining` | `500` | Minimum time left after hover resume |
-| `historyMax` | `100` | Max history entries before oldest is dropped |
-| `dnd` | `false` | Suppress all popups when true |
+| `historyMax` | `100` | Max apps in history before the oldest is dropped |
+| `messagesMax` | `20` | Max messages kept per app; older live ones are closed |
+| `dnd` | `false` | Suppress non-critical popups when true |
 
 All tunable values for updates live at the top of `UpdateService.qml`:
 
@@ -113,8 +117,8 @@ layerrule = ignore_alpha 0.5, match:namespace notifications-center
 ### Action Buttons
 **Goal:** Display interactive buttons on popup cards for notifications that include actions (e.g. Spotify play/pause/skip, email reply/archive).
 
-- Backend already implemented — actions stored in `_activeActions`, `invokeDefault()` handles invocation
-- **UI needed:** `Repeater` below the text block in `NotificationCard.qml` generating a button per action, calling `NotificationService.invokeDefault()` with the action identifier
+- Backend: live notifications are tracked in `_live` (actions read from `n.actions`); `invokeDefault()` only handles the `default` action
+- **UI needed:** `Repeater` below the text block in `NotificationCard.qml` generating a button per action, plus a service function that invokes an action by identifier
 
 ### DND Toggle
 **Goal:** Toggle DND from within the notification center header rather than requiring an external binding.
