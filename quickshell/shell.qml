@@ -36,7 +36,7 @@ ShellRoot {
 
     // Always created so SUPER+SPACE only has to show it
     Launcher {}
-    ClipboardMenu {}
+    ClipboardPicker {}
     EmojiPicker {}
 
     // Global Components

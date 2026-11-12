@@ -6,15 +6,25 @@ field always has focus, tab chips at the top right, key hints in the footer. The
 hypremoji.
 
 ## Files
+- `Picker.qml`: the base every picker is built on, like `components/base/Menu.qml` for the bar menus. It has the
+  search row, a list (`listDelegate`, `columns: 1`) or grid (`gridDelegate`, `columns` > 1), a `below` slot, the
+  footer, the selection, every shared key (see Keys), opening with the focused window recorded (`show()`, `opening`),
+  and `copy(command, stdin, paste)`, which closes, copies and pastes. A picker sets `items`, `tabs`, `hints` and its
+  delegates; it handles `activated(index, shift)` and adds its own keys through `keyHook(event, nav)` (return true
+  when handled). The UI state (open, query, tab, selection, search mode) lives here; the services hold only data.
 - `PickerWindow.qml`: the overlay window (layer namespace `layerName`, exclusive keyboard while `open`, fixed size with a
   mask, 110 ms fade/scale, `FocusService` so clicking outside closes it) with the panel column and the preview card on
   the right (`previewVisible`, `previewTitle`, `previewInfo`, `previewBody`). Used by `Launcher.qml` too.
-- `PickerSearch.qml`: glyph, text field and tab chips (`emoji: true` draws a chip with Noto Color Emoji).
+- `PickerSearch.qml`: glyph, text field and tab chips (`emoji: true` draws a chip with Noto Color Emoji, `glyph: true`
+  a one-character chip), plus optional set chips left of the tabs (`sets`, the emoji picker's emoji/glyphs/symbols).
 - `PickerFooter.qml`: key hints, plus a left text (the emoji picker's name bar). `PickerRule.qml`: the 1 px divider.
-- `ClipboardMenu.qml` + `services/ui/ClipboardService.qml`: clipboard picker, namespace `quickshell-clipboard`.
-- `EmojiPicker.qml` + `services/ui/EmojiService.qml`: emoji picker, namespace `quickshell-emoji`.
+- `ClipboardPicker.qml` + `services/ui/ClipboardService.qml` (cliphist, thumbnails, pins, preview, copy and delete
+  commands): clipboard picker, namespace `quickshell-clipboard`.
+- `EmojiPicker.qml` + `services/ui/EmojiService.qml` (the tables, search, recents, tones): emoji picker (with Nerd
+  Font glyphs and symbols), namespace `quickshell-emoji`. The sets, tone row and picked row are the picker's.
 
-All three windows are created once in `shell.qml`; opening only shows them.
+All three windows are created once in `shell.qml`; opening only shows them. Each picker owns its `GlobalShortcut`s and
+`IpcHandler`. The launcher uses `PickerWindow` directly, not `Picker`.
 
 ## Opening
 Hyprland binds `SUPER+V`, `SUPER+SHIFT+V` and `SUPER+.` to `hl.dsp.global("quickshell:clipboard" | "clipboardImages" | "emoji")`.
@@ -22,6 +32,7 @@ Hyprland binds `SUPER+V`, `SUPER+SHIFT+V` and `SUPER+.` to `hl.dsp.global("quick
 ```
 qs ipc call clipboard toggle | open | images | close
 qs ipc call emoji toggle | open | close
+qs ipc call emoji glyphs | symbols  # opens on that set
 qs ipc call emoji search "thumbs"   # opens with the query filled in
 ```
 
@@ -54,6 +65,9 @@ Tabs **text · images · pinned** (`Ctrl+Tab`, `Alt+1/2/3`, or click). `SUPER+V`
   that match a pin (same preview text, or the image it was pinned from) show the pin mark.
 - `d` (or `Ctrl+H`) deletes the entry from cliphist (and its pin); on the
   pinned tab it unpins.
+- Image actions: `Space` opens the image in feh, `e` in satty (it saves to `~/Pictures/Screenshots`, `Esc` copies the
+  edit), `s` saves it to `~/Pictures/Clipboard/` with a notification. History images are decoded once to
+  `$XDG_RUNTIME_DIR/quickshell/clip-open/`; pins use their own file. Viewing and editing close the picker.
 
 ## Emoji
 - Data: `assets/emoji.tsv` from `scripts/build_emoji.py`: Unicode's `emoji-test.txt` (order, groups, names) and
@@ -68,7 +82,18 @@ Tabs **text · images · pinned** (`Ctrl+Tab`, `Alt+1/2/3`, or click). `SUPER+V`
   name or keywords. Recent use breaks ties. Picking a category clears the query.
 - `t` on an emoji with skin tones lists the base and its five tones; `Enter` there picks one and remembers it for
   that emoji (the grid then shows it); `Esc`/`t` goes back.
-- Emoji are copied with `wl-copy --sensitive`, so cliphist doesn't store them (it skips anything with
+- Sets: **emoji · glyphs · symbols** (`[` / `]`, or the chips left of the tabs). It always opens on emoji; each set
+  keeps its category while the picker is open. Search covers the current set only.
+- Glyphs: every Nerd Font icon in JetBrainsMono Nerd Font (10,610), from `assets/glyphs.tsv`
+  (`scripts/build_glyphs.py`). Tabs are the icon sets (md, fa, cod, dev, oct, weather, linux, other for the small
+  ones). Search matches the name with or without its prefix (`clipboard` finds `md-clipboard`). The footer shows the
+  name, code point and set; `y` copies the name instead of the glyph (no paste, kept in cliphist).
+- Symbols: 530 Unicode characters the font draws, from `assets/symbols.tsv`: arrows, math, punctuation, Greek,
+  superscripts, currency, box drawing, shapes. Search by Unicode name (`degree`, `em dash`).
+- Glyphs and symbols use the same recents as emoji; each set's 󰋚 tab lists its own.
+- Picking several: `Space` adds the selected item to a row above the footer (from any set, a count shows on the cell),
+  `Backspace` drops the last, `Esc` clears the row. `Enter` then pastes the whole row and records each item.
+- Emoji, glyphs and symbols are copied with `wl-copy --sensitive`, so cliphist doesn't store them (it skips anything with
   `CLIPBOARD_STATE=sensitive`); the picker's own recents are the emoji history.
 - Recents: last 20 uses per emoji, score Σ 0.5^(age in days / 7) like the launcher's apps, 60 shown. Saved with the
   tones to `~/.local/state/quickshell/emoji.json`. `d` (or `Ctrl+H`) forgets one.
@@ -84,15 +109,21 @@ the filter. The arrows, `Enter` and the `Ctrl`/`Alt` keys work in both.
 | `j` `k` (`↓` `↑`, `Ctrl+J/K`, `Ctrl+N/P`) | move (a row in the grid) | move a row |
 | `h` `l` (`←` `→`) | move in the images grid | move |
 | `g` / `G` | first / last | first / last |
-| `H` / `L` (`Ctrl+Shift+Tab` / `Ctrl+Tab`) | previous / next tab | previous / next category |
+| `H` / `L` (`Alt+H` / `Alt+L` in search too, `Ctrl+Shift+Tab` / `Ctrl+Tab`) | previous / next tab | previous / next category |
+| `[` / `]` | | previous / next set (emoji, glyphs, symbols) |
 | `Enter` / `Shift+Enter` | copy only / paste | paste / copy only |
 | `Alt+1/2/3` | text / images / pinned | `Alt+1…9`, `Alt+0`: category (recent … symbols, flags) |
 | `Ctrl+1…9` | copy that item | paste that emoji |
 | `p` (`Ctrl+S`) | pin / unpin | |
 | `d`, `x`, `Delete` (`Ctrl+H`) | delete (unpin on pinned) | `d`: forget a recent one |
 | `t` | | skin tones / back |
+| `Space` (`Ctrl+O`) | images: open in feh | add to the picked row |
+| `Backspace` | | drop from the picked row |
+| `e` (`Ctrl+E`) | images: edit in satty | |
+| `s` | images: save to `~/Pictures/Clipboard/` | |
+| `y` | | glyphs: copy the name |
 | `Ctrl+U` | clear the query | clear the query |
-| `Esc` | leave search, else close | back from tones, leave search, else close |
+| `Esc` | leave search, else close | back from tones, leave search, clear the picked row, else close |
 
 In search, `Delete` only deletes the entry with the cursor at the end of the query, and `←` `→` move the text cursor
 on the text and pinned tabs.

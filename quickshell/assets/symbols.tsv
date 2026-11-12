@@ -1,0 +1,530 @@
+←	leftwards arrow	arrows
+↑	upwards arrow	arrows
+→	rightwards arrow	arrows
+↓	downwards arrow	arrows
+↔	left right arrow	arrows
+↕	up down arrow	arrows
+↖	north west arrow	arrows
+↗	north east arrow	arrows
+↘	south east arrow	arrows
+↙	south west arrow	arrows
+↝	rightwards wave arrow	arrows
+↞	leftwards two headed arrow	arrows
+↠	rightwards two headed arrow	arrows
+↢	leftwards arrow with tail	arrows
+↣	rightwards arrow with tail	arrows
+↥	upwards arrow from bar	arrows
+↦	rightwards arrow from bar	arrows
+↧	downwards arrow from bar	arrows
+↩	leftwards arrow with hook	arrows
+↪	rightwards arrow with hook	arrows
+↭	left right wave arrow	arrows
+↾	upwards harpoon with barb rightwards	arrows
+⇉	rightwards paired arrows	arrows
+⇐	leftwards double arrow	arrows
+⇑	upwards double arrow	arrows
+⇒	rightwards double arrow	arrows
+⇓	downwards double arrow	arrows
+⇔	left right double arrow	arrows
+⇛	rightwards triple arrow	arrows
+⇞	upwards arrow with double stroke	arrows
+⇟	downwards arrow with double stroke	arrows
+⇥	rightwards arrow to bar	arrows
+⇧	upwards white arrow	arrows
+⇨	rightwards white arrow	arrows
+⇪	upwards white arrow from bar	arrows
+⟵	long leftwards arrow	arrows
+⟶	long rightwards arrow	arrows
+⟷	long left right arrow	arrows
+⤖	rightwards two-headed arrow with tail	arrows
+⥊	left barb up right barb down harpoon	arrows
+±	plus-minus sign	math
+×	multiplication sign	math
+÷	division sign	math
+∀	for all	math
+∁	complement	math
+∂	partial differential	math
+∃	there exists	math
+∄	there does not exist	math
+∅	empty set	math
+∆	increment	math
+∇	nabla	math
+∈	element of	math
+∉	not an element of	math
+∊	small element of	math
+∋	contains as member	math
+∌	does not contain as member	math
+∎	end of proof	math
+∏	n-ary product	math
+∐	n-ary coproduct	math
+∑	n-ary summation	math
+−	minus sign	math
+∓	minus-or-plus sign	math
+∕	division slash	math
+∘	ring operator	math
+∙	bullet operator	math
+√	square root	math
+∞	infinity	math
+∣	divides	math
+∤	does not divide	math
+∥	parallel to	math
+∧	logical and	math
+∨	logical or	math
+∩	intersection	math
+∪	union	math
+∫	integral	math
+∴	therefore	math
+∵	because	math
+∶	ratio	math
+∷	proportion	math
+∸	dot minus	math
+∹	excess	math
+∼	tilde operator	math
+∾	inverted lazy s	math
+≃	asymptotically equal to	math
+≅	approximately equal to	math
+≇	neither approximately nor actually equal to	math
+≈	almost equal to	math
+≉	not almost equal to	math
+≋	triple tilde	math
+≍	equivalent to	math
+≔	colon equals	math
+≗	ring equal to	math
+≟	questioned equal to	math
+≠	not equal to	math
+≡	identical to	math
+≢	not identical to	math
+≣	strictly equivalent to	math
+≤	less-than or equal to	math
+≥	greater-than or equal to	math
+≪	much less-than	math
+≫	much greater-than	math
+≬	between	math
+≭	not equivalent to	math
+≮	not less-than	math
+≯	not greater-than	math
+≰	neither less-than nor equal to	math
+≱	neither greater-than nor equal to	math
+≲	less-than or equivalent to	math
+≳	greater-than or equivalent to	math
+≺	precedes	math
+≻	succeeds	math
+≼	precedes or equal to	math
+⊂	subset of	math
+⊃	superset of	math
+⊄	not a subset of	math
+⊅	not a superset of	math
+⊆	subset of or equal to	math
+⊇	superset of or equal to	math
+⊈	neither a subset of nor equal to	math
+⊉	neither a superset of nor equal to	math
+⊎	multiset union	math
+⊏	square image of	math
+⊐	square original of	math
+⊑	square image of or equal to	math
+⊒	square original of or equal to	math
+⊓	square cap	math
+⊔	square cup	math
+⊕	circled plus	math
+⊖	circled minus	math
+⊗	circled times	math
+⊘	circled division slash	math
+⊙	circled dot operator	math
+⊛	circled asterisk operator	math
+⊜	circled equals	math
+⊝	circled dash	math
+⊞	squared plus	math
+⊟	squared minus	math
+⊠	squared times	math
+⊡	squared dot operator	math
+⊢	right tack	math
+⊣	left tack	math
+⊤	down tack	math
+⊥	up tack	math
+⊴	normal subgroup of or equal to	math
+⊸	multimap	math
+⊻	xor	math
+⊼	nand	math
+⊽	nor	math
+⋂	n-ary intersection	math
+⋃	n-ary union	math
+⋄	diamond operator	math
+⋆	star operator	math
+⋈	bowtie	math
+⋉	left normal factor semidirect product	math
+⋊	right normal factor semidirect product	math
+⋎	curly logical or	math
+⋐	double subset	math
+⋢	not square image of or equal to	math
+⋮	vertical ellipsis	math
+⋯	midline horizontal ellipsis	math
+⋰	up right diagonal ellipsis	math
+⋱	down right diagonal ellipsis	math
+↊	turned digit two	math
+↋	turned digit three	math
+¡	inverted exclamation mark	punct
+¢	cent sign	punct
+£	pound sign	punct
+¤	currency sign	punct
+¥	yen sign	punct
+¦	broken bar	punct
+§	section sign	punct
+¨	diaeresis	punct
+©	copyright sign	punct
+ª	feminine ordinal indicator	punct
+«	left-pointing double angle quotation mark	punct
+¬	not sign	punct
+­	soft hyphen	punct
+®	registered sign	punct
+¯	macron	punct
+°	degree sign	punct
+²	superscript two	punct
+³	superscript three	punct
+´	acute accent	punct
+µ	micro sign	punct
+¶	pilcrow sign	punct
+·	middle dot	punct
+¸	cedilla	punct
+¹	superscript one	punct
+º	masculine ordinal indicator	punct
+»	right-pointing double angle quotation mark	punct
+¼	vulgar fraction one quarter	punct
+½	vulgar fraction one half	punct
+¾	vulgar fraction three quarters	punct
+¿	inverted question mark	punct
+‐	hyphen	punct
+–	en dash	punct
+—	em dash	punct
+‖	double vertical line	punct
+‘	left single quotation mark	punct
+’	right single quotation mark	punct
+‚	single low-9 quotation mark	punct
+‛	single high-reversed-9 quotation mark	punct
+“	left double quotation mark	punct
+”	right double quotation mark	punct
+„	double low-9 quotation mark	punct
+‟	double high-reversed-9 quotation mark	punct
+†	dagger	punct
+‡	double dagger	punct
+•	bullet	punct
+․	one dot leader	punct
+…	horizontal ellipsis	punct
+‰	per mille sign	punct
+′	prime	punct
+″	double prime	punct
+‴	triple prime	punct
+‹	single left-pointing angle quotation mark	punct
+›	single right-pointing angle quotation mark	punct
+‼	double exclamation mark	punct
+‽	interrobang	punct
+‾	overline	punct
+‿	undertie	punct
+⁄	fraction slash	punct
+⁅	left square bracket with quill	punct
+⁆	right square bracket with quill	punct
+Α	greek capital letter alpha	greek
+Β	greek capital letter beta	greek
+Γ	greek capital letter gamma	greek
+Δ	greek capital letter delta	greek
+Ε	greek capital letter epsilon	greek
+Ζ	greek capital letter zeta	greek
+Η	greek capital letter eta	greek
+Θ	greek capital letter theta	greek
+Ι	greek capital letter iota	greek
+Κ	greek capital letter kappa	greek
+Λ	greek capital letter lamda	greek
+Μ	greek capital letter mu	greek
+Ν	greek capital letter nu	greek
+Ξ	greek capital letter xi	greek
+Ο	greek capital letter omicron	greek
+Π	greek capital letter pi	greek
+Ρ	greek capital letter rho	greek
+Σ	greek capital letter sigma	greek
+Τ	greek capital letter tau	greek
+Υ	greek capital letter upsilon	greek
+Φ	greek capital letter phi	greek
+Χ	greek capital letter chi	greek
+Ψ	greek capital letter psi	greek
+Ω	greek capital letter omega	greek
+Ϊ	greek capital letter iota with dialytika	greek
+Ϋ	greek capital letter upsilon with dialytika	greek
+ά	greek small letter alpha with tonos	greek
+έ	greek small letter epsilon with tonos	greek
+ή	greek small letter eta with tonos	greek
+ί	greek small letter iota with tonos	greek
+ΰ	greek small letter upsilon with dialytika and tonos	greek
+α	greek small letter alpha	greek
+β	greek small letter beta	greek
+γ	greek small letter gamma	greek
+δ	greek small letter delta	greek
+ε	greek small letter epsilon	greek
+ζ	greek small letter zeta	greek
+η	greek small letter eta	greek
+θ	greek small letter theta	greek
+ι	greek small letter iota	greek
+κ	greek small letter kappa	greek
+λ	greek small letter lamda	greek
+μ	greek small letter mu	greek
+ν	greek small letter nu	greek
+ξ	greek small letter xi	greek
+ο	greek small letter omicron	greek
+π	greek small letter pi	greek
+ρ	greek small letter rho	greek
+ς	greek small letter final sigma	greek
+σ	greek small letter sigma	greek
+τ	greek small letter tau	greek
+υ	greek small letter upsilon	greek
+φ	greek small letter phi	greek
+χ	greek small letter chi	greek
+ψ	greek small letter psi	greek
+ω	greek small letter omega	greek
+⁰	superscript zero	super
+⁴	superscript four	super
+⁵	superscript five	super
+⁶	superscript six	super
+⁷	superscript seven	super
+⁸	superscript eight	super
+⁹	superscript nine	super
+⁺	superscript plus sign	super
+⁼	superscript equals sign	super
+₀	subscript zero	super
+₁	subscript one	super
+₂	subscript two	super
+₃	subscript three	super
+₄	subscript four	super
+₅	subscript five	super
+₆	subscript six	super
+₇	subscript seven	super
+₈	subscript eight	super
+₉	subscript nine	super
+$	dollar sign	currency
+₫	dong sign	currency
+€	euro sign	currency
+₮	tugrik sign	currency
+₴	hryvnia sign	currency
+₽	ruble sign	currency
+₿	bitcoin sign	currency
+─	box drawings light horizontal	box
+━	box drawings heavy horizontal	box
+│	box drawings light vertical	box
+┃	box drawings heavy vertical	box
+┄	box drawings light triple dash horizontal	box
+┅	box drawings heavy triple dash horizontal	box
+┆	box drawings light triple dash vertical	box
+┇	box drawings heavy triple dash vertical	box
+┈	box drawings light quadruple dash horizontal	box
+┉	box drawings heavy quadruple dash horizontal	box
+┊	box drawings light quadruple dash vertical	box
+┋	box drawings heavy quadruple dash vertical	box
+┌	box drawings light down and right	box
+┍	box drawings down light and right heavy	box
+┎	box drawings down heavy and right light	box
+┏	box drawings heavy down and right	box
+┐	box drawings light down and left	box
+┑	box drawings down light and left heavy	box
+┒	box drawings down heavy and left light	box
+┓	box drawings heavy down and left	box
+└	box drawings light up and right	box
+┕	box drawings up light and right heavy	box
+┖	box drawings up heavy and right light	box
+┗	box drawings heavy up and right	box
+┘	box drawings light up and left	box
+┙	box drawings up light and left heavy	box
+┚	box drawings up heavy and left light	box
+┛	box drawings heavy up and left	box
+├	box drawings light vertical and right	box
+┝	box drawings vertical light and right heavy	box
+┞	box drawings up heavy and right down light	box
+┟	box drawings down heavy and right up light	box
+┠	box drawings vertical heavy and right light	box
+┡	box drawings down light and right up heavy	box
+┢	box drawings up light and right down heavy	box
+┣	box drawings heavy vertical and right	box
+┤	box drawings light vertical and left	box
+┥	box drawings vertical light and left heavy	box
+┦	box drawings up heavy and left down light	box
+┧	box drawings down heavy and left up light	box
+┨	box drawings vertical heavy and left light	box
+┩	box drawings down light and left up heavy	box
+┪	box drawings up light and left down heavy	box
+┫	box drawings heavy vertical and left	box
+┬	box drawings light down and horizontal	box
+┭	box drawings left heavy and right down light	box
+┮	box drawings right heavy and left down light	box
+┯	box drawings down light and horizontal heavy	box
+┰	box drawings down heavy and horizontal light	box
+┱	box drawings right light and left down heavy	box
+┲	box drawings left light and right down heavy	box
+┳	box drawings heavy down and horizontal	box
+┴	box drawings light up and horizontal	box
+┵	box drawings left heavy and right up light	box
+┶	box drawings right heavy and left up light	box
+┷	box drawings up light and horizontal heavy	box
+┸	box drawings up heavy and horizontal light	box
+┹	box drawings right light and left up heavy	box
+┺	box drawings left light and right up heavy	box
+┻	box drawings heavy up and horizontal	box
+┼	box drawings light vertical and horizontal	box
+┽	box drawings left heavy and right vertical light	box
+┾	box drawings right heavy and left vertical light	box
+┿	box drawings vertical light and horizontal heavy	box
+╀	box drawings up heavy and down horizontal light	box
+╁	box drawings down heavy and up horizontal light	box
+╂	box drawings vertical heavy and horizontal light	box
+╃	box drawings left up heavy and right down light	box
+╄	box drawings right up heavy and left down light	box
+╅	box drawings left down heavy and right up light	box
+╆	box drawings right down heavy and left up light	box
+╇	box drawings down light and up horizontal heavy	box
+╈	box drawings up light and down horizontal heavy	box
+╉	box drawings right light and left vertical heavy	box
+╊	box drawings left light and right vertical heavy	box
+╋	box drawings heavy vertical and horizontal	box
+╌	box drawings light double dash horizontal	box
+╍	box drawings heavy double dash horizontal	box
+╎	box drawings light double dash vertical	box
+╏	box drawings heavy double dash vertical	box
+═	box drawings double horizontal	box
+║	box drawings double vertical	box
+╒	box drawings down single and right double	box
+╓	box drawings down double and right single	box
+╔	box drawings double down and right	box
+╕	box drawings down single and left double	box
+╖	box drawings down double and left single	box
+╗	box drawings double down and left	box
+╘	box drawings up single and right double	box
+╙	box drawings up double and right single	box
+╚	box drawings double up and right	box
+╛	box drawings up single and left double	box
+╜	box drawings up double and left single	box
+╝	box drawings double up and left	box
+╞	box drawings vertical single and right double	box
+╟	box drawings vertical double and right single	box
+╠	box drawings double vertical and right	box
+╡	box drawings vertical single and left double	box
+╢	box drawings vertical double and left single	box
+╣	box drawings double vertical and left	box
+╤	box drawings down single and horizontal double	box
+╥	box drawings down double and horizontal single	box
+╦	box drawings double down and horizontal	box
+╧	box drawings up single and horizontal double	box
+╨	box drawings up double and horizontal single	box
+╩	box drawings double up and horizontal	box
+╪	box drawings vertical single and horizontal double	box
+╫	box drawings vertical double and horizontal single	box
+╬	box drawings double vertical and horizontal	box
+╭	box drawings light arc down and right	box
+╮	box drawings light arc down and left	box
+╯	box drawings light arc up and left	box
+╰	box drawings light arc up and right	box
+╱	box drawings light diagonal upper right to lower left	box
+╲	box drawings light diagonal upper left to lower right	box
+╳	box drawings light diagonal cross	box
+╴	box drawings light left	box
+╵	box drawings light up	box
+╶	box drawings light right	box
+╷	box drawings light down	box
+╸	box drawings heavy left	box
+╹	box drawings heavy up	box
+╺	box drawings heavy right	box
+╻	box drawings heavy down	box
+╼	box drawings light left and heavy right	box
+╽	box drawings light up and heavy down	box
+╾	box drawings heavy left and light right	box
+╿	box drawings heavy up and light down	box
+▀	upper half block	box
+▁	lower one eighth block	box
+▂	lower one quarter block	box
+▃	lower three eighths block	box
+▄	lower half block	box
+▅	lower five eighths block	box
+▆	lower three quarters block	box
+▇	lower seven eighths block	box
+█	full block	box
+▉	left seven eighths block	box
+▊	left three quarters block	box
+▋	left five eighths block	box
+▌	left half block	box
+▍	left three eighths block	box
+▎	left one quarter block	box
+▏	left one eighth block	box
+▐	right half block	box
+░	light shade	box
+▒	medium shade	box
+▓	dark shade	box
+▔	upper one eighth block	box
+▕	right one eighth block	box
+▖	quadrant lower left	box
+▗	quadrant lower right	box
+▘	quadrant upper left	box
+▙	quadrant upper left and lower left and lower right	box
+▚	quadrant upper left and lower right	box
+▛	quadrant upper left and upper right and lower left	box
+▜	quadrant upper left and upper right and lower right	box
+▝	quadrant upper right	box
+▞	quadrant upper right and lower left	box
+▟	quadrant upper right and lower left and lower right	box
+■	black square	shapes
+□	white square	shapes
+▪	black small square	shapes
+▫	white small square	shapes
+▲	black up-pointing triangle	shapes
+△	white up-pointing triangle	shapes
+▴	black up-pointing small triangle	shapes
+▵	white up-pointing small triangle	shapes
+▶	black right-pointing triangle	shapes
+▷	white right-pointing triangle	shapes
+▸	black right-pointing small triangle	shapes
+▹	white right-pointing small triangle	shapes
+►	black right-pointing pointer	shapes
+▻	white right-pointing pointer	shapes
+▼	black down-pointing triangle	shapes
+▽	white down-pointing triangle	shapes
+▾	black down-pointing small triangle	shapes
+▿	white down-pointing small triangle	shapes
+◀	black left-pointing triangle	shapes
+◁	white left-pointing triangle	shapes
+◂	black left-pointing small triangle	shapes
+◃	white left-pointing small triangle	shapes
+◄	black left-pointing pointer	shapes
+◅	white left-pointing pointer	shapes
+◆	black diamond	shapes
+◇	white diamond	shapes
+◈	white diamond containing black small diamond	shapes
+◉	fisheye	shapes
+◊	lozenge	shapes
+○	white circle	shapes
+◌	dotted circle	shapes
+◎	bullseye	shapes
+●	black circle	shapes
+◔	circle with upper right quadrant black	shapes
+◕	circle with all but upper left quadrant black	shapes
+◦	white bullet	shapes
+◧	square with left half black	shapes
+◨	square with right half black	shapes
+◩	square with upper left diagonal half black	shapes
+◪	square with lower right diagonal half black	shapes
+◫	white square with vertical bisecting line	shapes
+◯	large circle	shapes
+◶	white circle with lower right quadrant	shapes
+☰	trigram for heaven	shapes
+♥	black heart suit	shapes
+♭	music flat sign	shapes
+♯	music sharp sign	shapes
+⚇	white circle with two dots	shapes
+⚠	warning sign	shapes
+⚡	high voltage sign	shapes
+✓	check mark	shapes
+✕	multiplication x	shapes
+✗	ballot x	shapes
+✶	six pointed black star	shapes
+❬	medium left-pointing angle bracket ornament	shapes
+❭	medium right-pointing angle bracket ornament	shapes
+❮	heavy left-pointing angle quotation mark ornament	shapes
+❯	heavy right-pointing angle quotation mark ornament	shapes
+❰	heavy left-pointing angle bracket ornament	shapes
+❱	heavy right-pointing angle bracket ornament	shapes
+➔	heavy wide-headed rightwards arrow	shapes
+➜	heavy round-tipped rightwards arrow	shapes
+➝	triangle-headed rightwards arrow	shapes
+➞	heavy triangle-headed rightwards arrow	shapes

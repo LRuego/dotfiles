@@ -17,6 +17,22 @@ Builds `assets/emoji.tsv` for the emoji picker (`services/ui/EmojiService.qml`).
 
 ---
 
+## build_glyphs.py
+
+Builds `assets/glyphs.tsv` and `assets/symbols.tsv` for the emoji picker's glyph and symbol sets. Run by hand after a
+nerd-fonts update; nothing is downloaded.
+
+**Behavior:**
+- Finds the shell font (`fc-match "JetBrainsMono Nerd Font"`) and reads it with fontTools
+- Glyphs: every named private-use icon (`md-clipboard`, `fa-code`, ...), the set taken from the name's prefix
+- Symbols: characters from a few Unicode blocks (arrows, math, punctuation, Greek, superscripts, currency, box drawing,
+  shapes) that the font draws, named by Python's `unicodedata`
+- Writes `char \t name \t group` per line
+
+**Dependencies:** `python-fonttools`, `ttf-jetbrains-mono-nerd`
+
+---
+
 ## clip_thumbs.sh
 
 Thumbnails for the clipboard picker's images tab (`services/ui/ClipboardService.qml`).

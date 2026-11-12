@@ -3,86 +3,19 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import Quickshell.Hyprland
-import qs.services.system
 
-// Clipboard picker state (SUPER+V): cliphist history split into text and images, pins, search, copy + paste.
+// Clipboard data for the SUPER+V picker: cliphist history split into text and images, thumbnails, pins, the
+// selected entry's preview, and the commands that copy or delete an entry.
 Item {
     id: root
-
-    // --- VISIBILITY ---
-    property bool   open:       false
-    property string screenName: ""
-
-    // The window that had focus on open; picking pastes into it.
-    property string targetAddress: ""
-    property string targetClass:   ""
-
-    function show(tab) {
-        if (root.open) return
-        let t = Hyprland.activeToplevel
-        root.targetAddress = t?.address ?? ""
-        root.targetClass   = t?.wayland?.appId || t?.lastIpcObject?.class || ""
-        root.screenName = Hyprland.focusedMonitor?.name ?? ""
-        root.tab      = tab ?? "text"
-        root.query    = ""
-        root.selected = 0
-        root.open     = true
-        listProc.running = true
-    }
-
-    function hide() {
-        root.open = false
-    }
-
-    function toggle(tab) {
-        root.open ? root.hide() : root.show(tab)
-    }
-
-    // SUPER+V and SUPER+SHIFT+V: Hyprland's `global` dispatcher, no process spawn.
-    GlobalShortcut {
-        name:        "clipboard"
-        description: "Toggle the clipboard picker"
-        onPressed:   root.toggle("text")
-    }
-
-    GlobalShortcut {
-        name:        "clipboardImages"
-        description: "Toggle the clipboard picker on its images tab"
-        onPressed:   root.toggle("images")
-    }
-
-    IpcHandler {
-        target: "clipboard"
-        function toggle(): void { root.toggle("text") }
-        function open(): void   { root.show("text") }
-        function images(): void { root.show("images") }
-        function close(): void  { root.hide() }
-    }
-
-    // --- TABS ---
-    readonly property var tabs: ["text", "images", "pinned"]
-    property string tab: "text"
-
-    function cycleTab(delta) {
-        let i = root.tabs.indexOf(root.tab)
-        root.setTab(root.tabs[(i + delta + root.tabs.length) % root.tabs.length])
-    }
-
-    function setTab(name) {
-        if (root.tab === name) return
-        root.tab      = name
-        root.selected = 0
-    }
-
-    property string query:    ""
-    property int    selected: 0
-
-    onQueryChanged: root.selected = 0
 
     // --- HISTORY ---
     // { id, line (as cliphist lists it, for delete), text (one-line preview) } or, for images, { id, line, ext, size, dims }
     property var history: []
+
+    function refresh() {
+        listProc.running = true
+    }
 
     Process {
         id: listProc
@@ -99,6 +32,17 @@ Item {
                 root._makeThumbs()
             }
         }
+    }
+
+    // --- FILTERING ---
+    // Tabs: text, images, pinned. Every query word must appear (any case); history stays newest first.
+    function itemsFor(tab, query) {
+        let words = query.trim().toLowerCase().split(/\s+/).filter(w => w)
+        let list  = tab === "pinned" ? root.pins : root.history.filter(h => h.image === (tab === "images"))
+        return list.filter(i => {
+            let text = (i.image ? `image ${i.ext} ${i.dims} ${i.size}` : (i.preview ?? i.text)).toLowerCase()
+            return words.every(w => text.includes(w))
+        })
     }
 
     // --- THUMBNAILS ---
@@ -129,7 +73,7 @@ Item {
 
     // --- PINS ---
     // Kept in ~/.local/state/quickshell/clipboard.json (images as files beside it), outside cliphist's 1000-item cap.
-    // { key, text, preview } or { key, image: file path, ext, dims, size }
+    // { key, text, preview } or { key, from, image: file path, ext, dims, size }
     property var pins: []
     readonly property string _stateDir: Quickshell.env("HOME") + "/.local/state/quickshell"
     readonly property string _pinDir:   root._stateDir + "/clip-pins"
@@ -141,8 +85,7 @@ Item {
         return root.pins.find(p => item.image ? p.from === item.id : p.preview === item.text) ?? null
     }
 
-    function togglePinSelected() {
-        let item = root.items[root.selected]
+    function togglePin(item) {
         if (!item) return
         let pin = root.pinFor(item)
         if (pin) {
@@ -204,45 +147,25 @@ Item {
         onTriggered: stateFile.setText(JSON.stringify({ pins: root.pins }))
     }
 
-    // --- ROWS ---
-    // Every query word must appear (any case); history stays newest first.
-    function _matches(text) {
-        let words = root.query.trim().toLowerCase().split(/\s+/).filter(w => w)
-        let low   = text.toLowerCase()
-        return words.every(w => low.includes(w))
-    }
-
-    function _searchText(item) {
-        return item.image ? `image ${item.ext} ${item.dims} ${item.size}` : (item.preview ?? item.text)
-    }
-
-    readonly property var items: {
-        let list = root.tab === "pinned" ? root.pins
-                 : root.history.filter(h => h.image === (root.tab === "images"))
-        return list.filter(i => root._matches(root._searchText(i)))
-    }
-
-    readonly property int gridColumns: 4
-
-    function move(delta) {
-        if (root.items.length === 0) return
-        root.selected = Math.max(0, Math.min(root.items.length - 1, root.selected + delta))
-    }
-
-    // Up/down in the images grid jump a row.
-    function moveRow(delta) {
-        root.move(root.tab === "images" ? delta * root.gridColumns : delta)
-    }
-
     // --- PREVIEW ---
-    // The selected text in full (first 40 lines) and its size; images draw their thumbnail.
+    // The entry in full (first 40 lines) and its size; images get their type, dimensions and size.
     property string previewText: ""
     property string previewInfo: ""
     property string _previewFor: ""
+    property var    _wanted:     null
 
-    readonly property var current: root.items[root.selected] ?? null
+    function _keyOf(item) {
+        return item ? (item.key ?? item.id) : ""
+    }
 
-    onCurrentChanged: previewDelay.restart()
+    function previewReady(item) {
+        return item !== null && item !== undefined && root._previewFor === root._keyOf(item)
+    }
+
+    function loadPreview(item) {
+        root._wanted = item
+        previewDelay.restart()
+    }
 
     Timer {
         id:          previewDelay
@@ -256,15 +179,15 @@ Item {
     }
 
     function _runPreview() {
-        let item = root.current
-        if (!item || root.open !== true) {
+        let item = root._wanted
+        if (!item) {
             root._previewFor = ""
             return
         }
         if (item.image) {
             root.previewText = ""
             root.previewInfo = `${item.ext} · ${item.dims} · ${item.size}`
-            root._previewFor = item.key ?? item.id
+            root._previewFor = root._keyOf(item)
             return
         }
         if (item.key) {
@@ -274,7 +197,7 @@ Item {
             return
         }
         if (previewProc.running) return // its exit handler starts the next run
-        previewProc.itemId      = item.id
+        previewProc.itemId  = item.id
         previewProc.running = true
     }
 
@@ -284,68 +207,64 @@ Item {
         command: ["sh", "-c", 'cliphist decode "$1" | head -c 20001', "sh", itemId]
         stdout: StdioCollector {
             onStreamFinished: {
-                let cut = text.length > 20000
+                let cut  = text.length > 20000
                 let body = cut ? text.slice(0, 20000) : text
                 root.previewText = body.split("\n").slice(0, 40).join("\n")
                 root.previewInfo = root._countInfo(body, cut)
                 root._previewFor = previewProc.itemId
             }
         }
-        onRunningChanged: if (!running && root.current && !root.current.image && !root.current.key
-                              && root.current.id !== previewProc.itemId) Qt.callLater(root._runPreview)
-    }
-
-    readonly property bool previewReady: root.current !== null && root._previewFor === (root.current.key ?? root.current.id)
-
-    // --- ACTIONS ---
-    // Copies the item, closes, then pastes into the window that had focus (unless copyOnly: Enter only copies).
-    function activate(index, copyOnly) {
-        let item = root.items[index]
-        if (!item) return
-        root.hide()
-        copier.paste = !copyOnly && root.targetAddress !== ""
-        copier.input = item.key && !item.image ? item.text : ""
-        copier.command = item.key
-            ? (item.image ? ["sh", "-c", 'wl-copy --type "image/$2" < "$1"', "sh", item.image, root._mime(item.ext)]
-                          : ["wl-copy"])
-            : item.image ? ["sh", "-c", 'cliphist decode "$1" | wl-copy --type "image/$2"', "sh", item.id, root._mime(item.ext)]
-                         : ["sh", "-c", 'cliphist decode "$1" | wl-copy', "sh", item.id]
-        copier.running = true
-    }
-
-    function _mime(ext) {
-        return ext === "jpg" ? "jpeg" : ext
-    }
-
-    Process {
-        id: copier
-        property bool   paste: false
-        property string input: ""
-        stdinEnabled: true
-        onStarted: {
-            if (input !== "") write(input)
-            stdinEnabled = false // closes stdin so wl-copy takes what was written
-        }
-        onExited: {
-            stdinEnabled = true
-            if (paste) HyprlandService.pasteInto(root.targetAddress, root.targetClass)
+        onRunningChanged: {
+            let w = root._wanted
+            if (!running && w && !w.image && !w.key && w.id !== previewProc.itemId) Qt.callLater(root._runPreview)
         }
     }
 
-    // Ctrl+H / Delete: drops the history entry (and its pin), or the pin on the pinned tab.
-    function deleteSelected() {
-        let item = root.current
+    // --- COPY & DELETE ---
+    // The command that puts the entry on the clipboard; input is written to its stdin (pinned text).
+    function copyCommand(item) {
+        let mime = item.ext === "jpg" ? "jpeg" : item.ext
+        if (item.key) return item.image
+            ? { command: ["sh", "-c", 'wl-copy --type "image/$2" < "$1"', "sh", item.image, mime], input: "" }
+            : { command: ["wl-copy"], input: item.text }
+        return item.image
+            ? { command: ["sh", "-c", 'cliphist decode "$1" | wl-copy --type "image/$2"', "sh", item.id, mime], input: "" }
+            : { command: ["sh", "-c", 'cliphist decode "$1" | wl-copy', "sh", item.id], input: "" }
+    }
+
+    // --- IMAGE ACTIONS ---
+    // view: feh, edit: satty (saves to Screenshots, Esc copies), save: copy to ~/Pictures/Clipboard.
+    // History images are decoded once to $XDG_RUNTIME_DIR/quickshell/clip-open; pins use their own file.
+    readonly property string _openDir: Quickshell.env("XDG_RUNTIME_DIR") + "/quickshell/clip-open"
+    readonly property string _pictures: Quickshell.env("HOME") + "/Pictures"
+
+    function imageCommand(item, action) {
+        let src   = item.key ? item.image : `${root._openDir}/${item.id}.${item.ext}`
+        let stamp = Qt.formatDateTime(new Date(), "yyyyMMdd-HHmmss")
+        let out   = action === "edit" ? `${root._pictures}/Screenshots/${stamp}.png`
+                                      : `${root._pictures}/Clipboard/${stamp}.${item.ext}`
+        let run = {
+            view: 'feh --scale-down --auto-zoom --image-bg black --title Clipboard "$1"',
+            edit: 'satty --filename "$1" --output-filename "$3"',
+            save: 'mkdir -p "${3%/*}" && cp "$1" "$3" && notify-send -a Clipboard -i "$3" "Image saved" "$3"'
+        }[action]
+        let decode = 'if [ -n "$2" ] && [ ! -s "$1" ]; then mkdir -p "${1%/*}"; '
+                   + 'cliphist decode "$2" > "$1" || { rm -f "$1"; exit 1; }; fi; '
+        return ["sh", "-c", decode + run, "sh", src, item.key ? "" : item.id, out]
+    }
+
+    // Drops the history entry (and its pin), or just the pin for a pinned entry.
+    function remove(item) {
         if (!item) return
         let pin = root.pinFor(item)
         if (item.key) {
             root._unpin(item)
-        } else {
-            if (pin) root._unpin(pin)
-            deleter.input = item.line + "\n"
-            deleter.running = true
-            root.history = root.history.filter(h => h.id !== item.id)
+            return
         }
-        root.selected = Math.min(root.selected, Math.max(0, root.items.length - 1))
+        if (pin) root._unpin(pin)
+        deleter.input = item.line + "\n"
+        deleter.running = true
+        root.history = root.history.filter(h => h.id !== item.id)
     }
 
     Process {
