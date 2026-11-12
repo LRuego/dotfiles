@@ -439,6 +439,12 @@ Item {
 
     // --- ACTION INVOCATION ---
     function invokeDefault(id, optAppName) {
+        let internal = root._internalActions[id];
+        if (internal) {
+            internal();
+            root.removeFromPopup(id);
+            return;
+        }
         let rec = root._live[id];
         if (rec) {
             if (rec.ruleAction) HyprlandService.dispatch(rec.ruleAction);
@@ -574,18 +580,20 @@ Item {
     }
 
     // --- PUBLIC API ---
-    function notify(summary, body, icon, timeout, image, isTransient) {
+    // onClick: optional function run when the popup or its history card is clicked (this session only).
+    function notify(summary, body, icon, timeout, image, isTransient, onClick) {
         timeout     = timeout     !== undefined ? timeout     : root.defaultTimeout;
         image       = image       !== undefined ? image       : "";
         isTransient = isTransient !== undefined ? isTransient : false;
 
         let id   = --root._internalId;
+        if (typeof onClick === "function") root._internalActions[id] = onClick;
         let data = {
             "summary":    String(summary),
             "body":       String(body),
             "icon":       String(icon),
             "image":      String(image),
-            "hasDefault": false,
+            "hasDefault": typeof onClick === "function",
             "urgency":    1
         };
 
@@ -598,7 +606,10 @@ Item {
             "notifId":    id,
             "savedId":    0,
             "time":       Date.now(),
-            "hasDefault": false
+            "hasDefault": data.hasDefault
         });
     }
+
+    // Click handlers for internal notifications, by their (negative) id.
+    property var _internalActions: ({})
 }

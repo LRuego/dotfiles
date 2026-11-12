@@ -74,7 +74,7 @@ Static `ContextMenu` entries take `destructive: true` for red-on-hover actions (
 - Peer list with device icon, hostname, IP address, and online indicator
 - Exit node badge on eligible peers, highlighted when active
 - Left click a peer copies its IP to clipboard and shows a notification
-- Hover a peer to see last seen time via tooltip
+- Offline peers show when they were last seen under their name
 - Footer "Open Admin Console" link (`MenuFooter`)
 - Peer list scrollable, capped at 5 visible items
 - Auto-refreshes every 10 seconds via `TailscaleService`
@@ -89,7 +89,8 @@ Static `ContextMenu` entries take `destructive: true` for red-on-hover actions (
 - Clicking a connected row disconnects it and sets bluez's `blocked` flag, so headsets that aggressively self-reconnect can't talk their way back in; clicking again unblocks and connects
 - Right click a row opens a `ContextMenu` at the cursor with "Forget Device" (red on hover) and "Auto-Connect" (accent text when on, toggles bluez's `trusted` flag)
 - "Available Devices": manual-only scanning via the reload icon or a "Scan for Devices" prompt — never auto-starts, and resets every time the menu closes so stale results never linger
-- Device-class icons (mouse/keyboard/gamepad/speaker) come from bluez's own freedesktop icon hint via `BluetoothService.deviceIcon()`; headphones not sourced yet, falls back to the generic bluetooth glyph
+- Device-class icons (headphones/speaker/mouse/keyboard/gamepad/phone/computer) come from bluez's own freedesktop icon hint via `BluetoothService.deviceIcon()`; anything else falls back to the generic bluetooth glyph
+- Scan for Devices scans for a minute; the footer reads "Scanning" with cycling dots meanwhile
 
 ### UsbMenu
 

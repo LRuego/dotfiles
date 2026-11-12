@@ -62,13 +62,14 @@ Module {
             icon:     TailscaleService.active ? Assets.tailscaleOn : Assets.tailscaleOff
             iconSize: 14
 
+            // Ends at full opacity, not wherever the pulse was when the switch finished.
             SequentialAnimation on opacity {
                 running: TailscaleService.transitioning
                 loops:   Animation.Infinite
+                onRunningChanged: if (!running) tsIcon.opacity = 1.0
                 NumberAnimation { from: 1.0; to: 0.4; duration: 800; easing.type: Easing.InOutQuad }
                 NumberAnimation { from: 0.4; to: 1.0; duration: 800; easing.type: Easing.InOutQuad }
             }
-            onVisibleChanged: if (!TailscaleService.transitioning) opacity = 1.0
         }
     }
 

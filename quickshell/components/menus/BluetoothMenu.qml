@@ -20,6 +20,7 @@ Menu {
     onVisibleChanged: {
         if (!visible) {
             BluetoothService.stopDiscovery()
+            scanTimeout.stop()
             root.hasScanned = false
         }
     }
@@ -27,6 +28,24 @@ Menu {
     function scan() {
         BluetoothService.startDiscovery()
         root.hasScanned = true
+        scanTimeout.restart()
+    }
+
+    // A scan runs for a minute; Scan for Devices starts another.
+    Timer {
+        id:          scanTimeout
+        interval:    60000
+        onTriggered: BluetoothService.stopDiscovery()
+    }
+
+    // "Scanning" cycles 0-3 dots, like a device's "Connecting".
+    property int scanDots: 0
+
+    Timer {
+        interval: 400
+        repeat:   true
+        running:  BluetoothService.discovering && root.visible
+        onTriggered: root.scanDots = (root.scanDots + 1) % 4
     }
 
     // --- HEADER ---
@@ -313,8 +332,8 @@ Menu {
     // Always the true last element — the only thing that needs bottom-corner rounding.
     MenuFooter {
         visible: BluetoothService.powered
-        // Discovery has no timeout — reflects live scan state, not "has scanned ever".
-        label:   BluetoothService.discovering ? "Scanning…" : "Scan for Devices"
+        // Live scan state (stops after a minute), not "has scanned ever".
+        label:   BluetoothService.discovering ? "Scanning" + ".".repeat(root.scanDots) : "Scan for Devices"
         onActivated: root.scan()
     }
 }

@@ -3,153 +3,156 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import Quickshell.Hyprland
+import qs.core
+import qs.services.ui
 
 Item {
     id: root
 
     // --- STATE ---
-    property bool   connected:    false
-    property bool   targetActive: false
-    property bool   transitioning: false
-    property string activeExitNode: ""
+    property bool connected:     false
+    property bool targetActive:  false
+    property bool transitioning: false
 
-    readonly property bool realActive: connected
-    readonly property bool active:     transitioning ? targetActive : realActive
+    readonly property bool active: transitioning ? targetActive : connected
 
     // --- DATA ---
-    property var    peers:   []
-    property string _buffer: ""
+    property var peers: []
 
-    // --- LOGIC ---
+    // --- STATUS ---
+    // Polled every 10 s; an unchanged answer is skipped, so the peer list only rebuilds when something changed.
+    property string _lastStatus: ""
+
     Process {
-        id: tailscaleProc
+        id: statusProc
         command: ["tailscale", "status", "--json"]
-        stdout: SplitParser {
-            onRead: data => root._buffer += data
+        stdout: StdioCollector {
+            onStreamFinished: {
+                if (root.transitioning) return
+                if (text === root._lastStatus) return
+                root._lastStatus = text
+                root._parse(text)
+            }
         }
         onExited: (code) => {
-            if (transitioning) {
-                root._buffer = "";
-                return;
+            if (code !== 0 && !root.transitioning) {
+                root._lastStatus = ""
+                root.connected   = false
+                root.peers       = []
             }
-
-            if (code === 0 && root._buffer.length > 0) {
-                try {
-                    let parsed = JSON.parse(root._buffer);
-                    root.connected = (parsed.BackendState === "Running");
-
-                    // Active exit node IP if any
-                    let activeExitNodeIP = parsed.ExitNodeStatus?.TailscaleIPs?.[0] ?? null;
-                    root.activeExitNode  = activeExitNodeIP ?? "";
-
-                    let newPeers = [];
-
-                    if (parsed.Self) {
-                        newPeers.push({
-                            "name":             parsed.Self.HostName,
-                            "dnsName":          parsed.Self.DNSName,
-                            "ip":               parsed.Self.TailscaleIPs[0],
-                            "os":               parsed.Self.OS,
-                            "online":           true,
-                            "tags":             parsed.Self.Tags,
-                            "lastSeen":         parsed.Self.LastSeen,
-                            "isSelf":           true,
-                            "isExitNode":       false,
-                            "isActiveExitNode": false
-                        });
-                    }
-
-                    if (parsed.Peer) {
-                        for (let key in parsed.Peer) {
-                            let p = parsed.Peer[key];
-                            let peerIP = p.TailscaleIPs[0];
-                            newPeers.push({
-                                "name":             (p.HostName === "localhost") ? p.DNSName.split(".")[0] : p.HostName,
-                                "dnsName":          p.DNSName,
-                                "ip":               peerIP,
-                                "os":               p.OS,
-                                "online":           p.Online,
-                                "tags":             p.Tags,
-                                "lastSeen":         p.LastSeen,
-                                "isSelf":           false,
-                                "isExitNode":       p.ExitNodeOption ?? false,
-                                "isActiveExitNode": peerIP === activeExitNodeIP
-                            });
-                        }
-                    }
-
-                    // Self first, then online, then alphabetical
-                    newPeers.sort((a, b) => {
-                        if (a.isSelf)              return -1;
-                        if (b.isSelf)              return 1;
-                        if (a.online && !b.online) return -1;
-                        if (!a.online && b.online) return 1;
-                        return a.name.localeCompare(b.name);
-                    });
-
-                    root.peers = newPeers;
-                } catch (e) {
-                    root.peers = [];
-                }
-            } else {
-                root.connected      = false;
-                root.activeExitNode = "";
-                root.peers          = [];
-            }
-            root._buffer = "";
         }
     }
 
-    // --- TOGGLE PROCESSES ---
-    Process {
-        id: tailscaleUp
-        command: ["tailscale", "up"]
-        onExited: (code) => { watchdog.stop(); finalizeTransition(); }
-    }
-
-    Process {
-        id: tailscaleDown
-        command: ["tailscale", "down"]
-        onExited: (code) => { watchdog.stop(); finalizeTransition(); }
-    }
-
-
-    // --- WATCHDOG ---
-    Timer {
-        id:       watchdog
-        interval: 10000
-        onTriggered: {
-            tailscaleUp.running   = false;
-            tailscaleDown.running = false;
-            finalizeTransition();
+    function _peer(p, isSelf) {
+        return {
+            "name":             (!isSelf && p.HostName === "localhost") ? (p.DNSName ?? "").split(".")[0] : (p.HostName ?? ""),
+            "dnsName":          p.DNSName ?? "",
+            "ip":               p.TailscaleIPs?.[0] ?? "", // a fresh or expired node can have none
+            "os":               p.OS ?? "",
+            "online":           isSelf || (p.Online ?? false),
+            "tags":             p.Tags ?? [],
+            "lastSeen":         p.LastSeen ?? "",
+            "isSelf":           isSelf,
+            "isExitNode":       !isSelf && (p.ExitNodeOption ?? false),
+            "isActiveExitNode": !isSelf && (p.ExitNode ?? false) // the peer's own flag; IP lists differ in form
         }
     }
 
-    function finalizeTransition() {
-        let t = Qt.createQmlObject(
-            "import QtQuick; Timer { interval: 1000; onTriggered: { root.transitioning = false; tailscaleProc.running = true; destroy(); } }",
-            root
-        );
-        t.start();
+    function _parse(text) {
+        let parsed
+        try {
+            parsed = JSON.parse(text)
+        } catch (e) {
+            return
+        }
+        root.connected = parsed.BackendState === "Running"
+        let list = []
+        if (parsed.Self) list.push(root._peer(parsed.Self, true))
+        for (let key in parsed.Peer ?? {}) list.push(root._peer(parsed.Peer[key], false))
+        // Self first, then online, then alphabetical
+        list.sort((a, b) => {
+            if (a.isSelf)              return -1
+            if (b.isSelf)              return 1
+            if (a.online && !b.online) return -1
+            if (!a.online && b.online) return 1
+            return a.name.localeCompare(b.name)
+        })
+        root.peers = list
     }
 
     Timer {
         interval:         10000
-        running:          !transitioning
+        running:          !root.transitioning
         repeat:           true
         triggeredOnStart: true
-        onTriggered:      tailscaleProc.running = true
+        onTriggered:      statusProc.running = true
+    }
+
+    // --- CONNECT / DISCONNECT ---
+    // Output is read as it arrives: `tailscale up` that needs a login prints a URL and then waits for it.
+    property string _output:   ""
+    property string _loginUrl: ""
+
+    Process {
+        id: switchProc
+        stdout: SplitParser {
+            onRead: (line) => {
+                root._output += line + "\n"
+                let url = line.match(/https:\/\/login\.tailscale\.com\/\S+/)
+                if (url && root._loginUrl === "") {
+                    root._loginUrl = url[0]
+                    let link = url[0]
+                    NotificationService.notify("Tailscale", "Login needed: click to open " + link, Assets.tailscaleIcon,
+                                               15000, "", false, () => Qt.openUrlExternally(link))
+                }
+            }
+        }
+        onExited: (code) => {
+            watchdog.stop()
+            if (code !== 0 && root._loginUrl === "") {
+                let what = command[4] === "up" ? "connect" : "disconnect"
+                let msg  = root._output.trim().split("\n").slice(-2).join(" ") || `exit ${code}`
+                NotificationService.notify("Tailscale", `Couldn't ${what}: ${msg}`, Assets.tailscaleIcon, 5000, "", true)
+            }
+            root._finish()
+        }
+    }
+
+    // A login that's never finished would block forever; the URL has been shown by then.
+    Timer {
+        id:       watchdog
+        interval: 10000
+        onTriggered: {
+            if (root._loginUrl === "")
+                NotificationService.notify("Tailscale", "No answer from tailscale after 10 s", Assets.tailscaleIcon, 5000, "", true)
+            switchProc.running = false
+        }
+    }
+
+    // Lets the backend settle, then reads the real state again.
+    Timer {
+        id:       settle
+        interval: 1000
+        onTriggered: {
+            root.transitioning = false
+            root._lastStatus   = ""
+            statusProc.running = true
+        }
+    }
+
+    function _finish() {
+        if (!settle.running) settle.start()
     }
 
     // --- ACTIONS ---
     function toggle() {
-        if (transitioning) return;
-        transitioning = true;
-        targetActive  = !realActive;
-        watchdog.start();
-        if (realActive) tailscaleDown.running = true;
-        else            tailscaleUp.running   = true;
+        if (root.transitioning) return
+        root.transitioning = true
+        root.targetActive  = !root.connected
+        root._output   = ""
+        root._loginUrl = ""
+        switchProc.command = ["sh", "-c", 'exec tailscale "$1" 2>&1', "sh", root.connected ? "down" : "up"]
+        switchProc.running = true
+        watchdog.start()
     }
-
 }

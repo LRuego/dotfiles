@@ -33,7 +33,7 @@ Menu {
             if (!VncService.active) return "Off"
             let n = VncService.clients.length
             if (n > 0) return `${n} viewer${n === 1 ? "" : "s"} connected`
-            return `Listening on ${VncService.endpoint}`
+            return VncService.endpoint ? `Listening on ${VncService.endpoint}` : "Listening"
         }
     }
 

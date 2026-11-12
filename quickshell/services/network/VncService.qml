@@ -50,10 +50,17 @@ Item {
 
     // "all" or an output name. Saved for the next start; single monitor to single monitor switches live,
     // anything involving "all" restarts wayvnc (it can't leave or enter all-monitors mode while running).
+    // `capture` follows the file, so the menu never shows a setting that wasn't saved; a change made while one is
+    // being written waits its turn.
+    property string _pendingCapture: ""
+
     function setCapture(mode) {
+        if (captureWriter.running) {
+            root._pendingCapture = mode
+            return
+        }
         if (mode === root.capture) return
         let live = root.active && root.capture !== "all" && mode !== "all"
-        root.capture = mode
         captureWriter.after = live ? ["wayvncctl", "output-set", mode]
                                    : (root.active ? ["systemctl", "--user", "restart", root.serviceName] : [])
         captureWriter.command = ["sh", "-c", 'mkdir -p "$(dirname "$1")" && printf "WAYVNC_CAPTURE=%s\\n" "$2" > "$1"',
@@ -66,9 +73,19 @@ Item {
         if (root.active) clientsProc.running = true
     }
 
+    // Actions run one after another; one asked for while another runs is queued, not dropped.
+    property var _queue: []
+
     function _run(cmd) {
         root.transitioning = true
-        actionProc.command = cmd
+        root._queue = root._queue.concat([cmd])
+        root._next()
+    }
+
+    function _next() {
+        if (actionProc.running || root._queue.length === 0) return
+        actionProc.command = root._queue[0]
+        root._queue = root._queue.slice(1)
         actionProc.running = true
     }
 
@@ -92,17 +109,30 @@ Item {
     // --- PROCESSES ---
     Process {
         id: actionProc
-        onExited: root.refresh()
+        stderr: StdioCollector { id: actionErr }
+        onExited: (code) => {
+            if (code !== 0)
+                NotificationService.notify("VNC", `${command.join(" ")} failed: ${actionErr.text.trim() || "exit " + code}`,
+                                           Assets.vnc, 4000, "", true)
+            root.refresh()
+            Qt.callLater(root._next)
+        }
     }
 
     Process {
         id: captureWriter
         property var after: []
-        onExited: {
-            if (after.length) {
-                actionProc.command = after
-                actionProc.running = true
-                root.transitioning = true
+        onExited: (code) => {
+            captureFile.reload()
+            if (code !== 0) {
+                NotificationService.notify("VNC", "Couldn't save the capture setting", Assets.vnc, 4000, "", true)
+            } else if (after.length) {
+                root._run(after)
+            }
+            if (root._pendingCapture !== "") {
+                let next = root._pendingCapture
+                root._pendingCapture = ""
+                Qt.callLater(() => root.setCapture(next))
             }
         }
     }
@@ -113,7 +143,8 @@ Item {
         stdout: StdioCollector {
             onStreamFinished: {
                 root.active = text.trim() === "active"
-                root.transitioning = false
+                // Still busy while an action runs or waits.
+                if (!actionProc.running && root._queue.length === 0) root.transitioning = false
                 if (!root.active) root.clients = []
             }
         }
@@ -144,9 +175,9 @@ Item {
         onTriggered: eventProc.running = true
     }
 
-    // Fallback in case an event is missed.
+    // Fallback in case an event is missed; event-receive already reports starts, stops and viewers.
     Timer {
-        interval:         5000
+        interval:         60000
         running:          true
         repeat:           true
         triggeredOnStart: true
@@ -167,8 +198,11 @@ Item {
     }
 
     FileView {
-        path:        root.capturePath
-        printErrors: false
+        id:           captureFile
+        path:         root.capturePath
+        printErrors:  false
+        watchChanges: true
+        onFileChanged: reload()
         onLoaded: {
             let m = text().match(/WAYVNC_CAPTURE=--output=(\S+)/)
             root.capture = m ? m[1] : "all"

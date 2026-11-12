@@ -7,16 +7,16 @@ import Quickshell.Io
 Item {
     id: root
 
-    // --- CONFIG ---
-    property bool debug: false
-
     // --- STATE ---
     property string statusText: "Off"
     property string ssid: ""
     property int    signal: 0
-    property int    restartAttempts: 0
 
     // --- MONITORING ---
+    // nmcli monitor prints a line per change. A monitor that keeps dying is restarted 5 times, then left alone;
+    // any output resets the count.
+    property int restartAttempts: 0
+
     Process {
         id: monitorProc
         running: true
@@ -30,65 +30,66 @@ Item {
         onExited: {
             if (root.restartAttempts < 5) {
                 root.restartAttempts++
-                if (!restartDelay.running)
-                    restartDelay.start()
+                restartDelay.restart()
             } else {
                 console.warn("[NetworkService] nmcli monitor failed too many times, giving up")
             }
         }
     }
 
-    // --- RESTART BACKOFF ---
     Timer {
         id: restartDelay
         interval: 2000
-        onTriggered: {
-            root.restartAttempts = 0
-            monitorProc.running = true
-        }
+        onTriggered: monitorProc.running = true
     }
 
     // --- UPDATE DEBOUNCE ---
+    // A change during a fetch runs one more fetch after it, so the last event of a burst is never lost.
+    property bool _again: false
+
     Timer {
         id: updateTimer
         interval: 100
-        onTriggered: {
-            if (!statusProc.running)
-                statusProc.running = true
-        }
+        onTriggered: root._fetch()
     }
 
-    // --- STATUS FETCH ---
+    function _fetch() {
+        if (statusProc.running) {
+            root._again = true
+            return
+        }
+        statusProc.running = true
+    }
+
     Process {
         id: statusProc
-        property string fullOutput: ""
         command: ["nmcli", "-t", "-f", "DEVICE,TYPE,STATE,CONNECTION", "device", "status"]
-        stdout: SplitParser {
-            onRead: data => statusProc.fullOutput += data + "\n"
+        stdout: StdioCollector {
+            onStreamFinished: root.parseStatus(text)
         }
-        onRunningChanged: {
-            if (running) {
-                fullOutput = ""
-            } else {
-                root.parseStatus(fullOutput)
-            }
+        onExited: {
+            if (!root._again) return
+            root._again = false
+            Qt.callLater(root._fetch)
         }
     }
 
-    // --- SIGNAL FETCH ---
+    // --- SIGNAL ---
+    // Signal strength changes don't show up in nmcli monitor, so it's read once a minute while on Wi-Fi.
+    Timer {
+        interval:         60000
+        running:          root.statusText === "WiFi"
+        repeat:           true
+        triggeredOnStart: true
+        onTriggered:      if (!signalProc.running) signalProc.running = true
+    }
+
     Process {
         id: signalProc
-        property string fullOutput: ""
         command: ["nmcli", "-t", "-f", "ACTIVE,SIGNAL", "dev", "wifi", "list", "--rescan", "no"]
-        stdout: SplitParser {
-            onRead: data => signalProc.fullOutput += data + "\n"
-        }
-        onRunningChanged: {
-            if (running) {
-                fullOutput = ""
-            } else {
-                const lines = fullOutput.trim().split("\n")
-                for (let line of lines) {
+        stdout: StdioCollector {
+            onStreamFinished: {
+                for (let line of text.trim().split("\n")) {
                     if (line.startsWith("yes:")) {
                         root.signal = parseInt(line.split(":")[1])
                         break
@@ -100,21 +101,19 @@ Item {
 
     // --- PARSER ---
     function parseStatus(data) {
-        const lines = data.trim().split('\n')
         let ethActive = false
         let ethName = ""
         let wifiActive = false
         let wifiName = ""
 
-        for (let line of lines) {
-            if (!line) continue
-            const parts = line.split(':')
+        for (let line of data.trim().split("\n")) {
+            const parts = line.split(":")
             if (parts.length < 4) continue
 
             const type = parts[1]
-            const state = parts[2]
-            const connName = parts.slice(3).join(':')
-            const isConnected = state === "connected" || state.startsWith("100")
+            // "connected", or "connected (externally)" for connections NetworkManager didn't start
+            const isConnected = parts[2].startsWith("connected")
+            const connName = parts.slice(3).join(":")
 
             if (isConnected) {
                 if (type === "ethernet") {
@@ -131,22 +130,15 @@ Item {
             root.statusText = "Eth"
             root.ssid = ethName
             root.signal = 100
-	    if (signalProc.running) signalProc.running = false
         } else if (wifiActive) {
             root.statusText = "WiFi"
             root.ssid = wifiName
-            if (!signalProc.running) signalProc.start()
         } else {
             root.statusText = "Off"
             root.ssid = ""
             root.signal = 0
-	    if (signalProc.running) signalProc.running = false
         }
     }
 
-    Component.onCompleted: {
-        // --- DEBUG ---
-        // console.log("[NetworkService] Loaded.")
-        statusProc.running = true
-    }
+    Component.onCompleted: statusProc.running = true
 }
