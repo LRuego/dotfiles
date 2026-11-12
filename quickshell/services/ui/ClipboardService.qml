@@ -15,6 +15,8 @@ Item {
 
     function refresh() {
         listProc.running = true
+        // Images decoded for view/edit/save sit in RAM (tmpfs); drop ones untouched for an hour.
+        Quickshell.execDetached(["find", root._openDir, "-type", "f", "-mmin", "+60", "-delete"])
     }
 
     Process {
@@ -54,20 +56,37 @@ Item {
         return root.thumbs[id] ? "file://" + root.thumbDir + "/" + id + ".png" : ""
     }
 
+    // Only images without a thumbnail yet are sent; new ones are applied in batches, not one map copy per line.
     function _makeThumbs() {
-        let ids = root.history.filter(h => h.image).map(h => h.id)
+        let ids = root.history.filter(h => h.image && !root.thumbs[h.id]).map(h => h.id)
+        if (ids.length === 0 || thumbProc.running) return
         thumbProc.command = [Quickshell.shellPath("scripts/clip_thumbs.sh"), root.thumbDir].concat(ids)
         thumbProc.running = true
     }
+
+    property var _newThumbs: []
 
     Process {
         id: thumbProc
         stdout: SplitParser {
             onRead: (id) => {
-                let next = Object.assign({}, root.thumbs)
-                next[id] = true
-                root.thumbs = next
+                if (root.thumbs[id]) return
+                root._newThumbs.push(id)
+                if (!thumbFlush.running) thumbFlush.start()
             }
+        }
+        onExited: thumbFlush.triggered()
+    }
+
+    Timer {
+        id:       thumbFlush
+        interval: 100
+        onTriggered: {
+            if (root._newThumbs.length === 0) return
+            let next = Object.assign({}, root.thumbs)
+            for (let id of root._newThumbs) next[id] = true
+            root._newThumbs = []
+            root.thumbs = next
         }
     }
 
@@ -85,6 +104,9 @@ Item {
         return root.pins.find(p => item.image ? p.from === item.id : p.preview === item.text) ?? null
     }
 
+    // Each pin decodes in its own job, so two quick pins can't swap contents; an entry already being pinned is skipped.
+    property var _pinning: ({})
+
     function togglePin(item) {
         if (!item) return
         let pin = root.pinFor(item)
@@ -92,29 +114,38 @@ Item {
             root._unpin(pin)
             return
         }
-        let key = String(Date.now())
+        if (root._pinning[item.id]) return
+        let key = String(Date.now()) + "-" + item.id
+        let job
         if (item.image) {
             let path = `${root._pinDir}/${key}.${item.ext}`
-            pinProc.pending = { key: key, from: item.id, image: path, ext: item.ext, dims: item.dims, size: item.size }
-            pinProc.command = ["sh", "-c", 'mkdir -p "${2%/*}" && cliphist decode "$1" > "$2"', "sh", item.id, path]
+            job = { pin: { key: key, from: item.id, image: path, ext: item.ext, dims: item.dims, size: item.size },
+                    command: ["sh", "-c", 'mkdir -p "${2%/*}" && cliphist decode "$1" > "$2"', "sh", item.id, path] }
         } else {
-            pinProc.pending = { key: key, preview: item.text }
-            pinProc.command = ["cliphist", "decode", item.id]
+            job = { pin: { key: key, preview: item.text }, command: ["cliphist", "decode", item.id] }
         }
-        pinProc.running = true
+        root._pinning[item.id] = true
+        pinJob.createObject(root, { itemId: item.id, pin: job.pin, command: job.command })
     }
 
-    Process {
-        id: pinProc
-        property var pending: null
-        stdout: StdioCollector {
-            onStreamFinished: {
-                let pin = pinProc.pending
-                if (!pin) return
-                if (!pin.image) pin.text = text
-                root.pins = [pin].concat(root.pins)
-                pinProc.pending = null
-                saveDelay.restart()
+    Component {
+        id: pinJob
+        Process {
+            id: job
+            property string itemId: ""
+            property var    pin:    null
+            running: true
+            stdout: StdioCollector {
+                onStreamFinished: {
+                    let pin = job.pin
+                    if (!pin.image) pin.text = text
+                    root.pins = [pin].concat(root.pins)
+                    saveDelay.restart()
+                }
+            }
+            onExited: {
+                delete root._pinning[job.itemId]
+                job.destroy()
             }
         }
     }
@@ -137,14 +168,22 @@ Item {
         onLoaded: {
             try {
                 root.pins = JSON.parse(text()).pins ?? []
-            } catch (e) {}
+            } catch (e) {
+                // Saving over it would lose every pin: keep a copy and stop saving this session.
+                if (text().trim() === "") return
+                root._loadFailed = true
+                console.warn("[ClipboardService] clipboard.json is unreadable; kept a .bad copy, not saving until fixed:", e)
+                Quickshell.execDetached(["cp", stateFile.path, stateFile.path + ".bad-" + Date.now()])
+            }
         }
     }
+
+    property bool _loadFailed: false
 
     Timer {
         id:          saveDelay
         interval:    500
-        onTriggered: stateFile.setText(JSON.stringify({ pins: root.pins }))
+        onTriggered: if (!root._loadFailed) stateFile.setText(JSON.stringify({ pins: root.pins }))
     }
 
     // --- PREVIEW ---
@@ -207,6 +246,9 @@ Item {
         command: ["sh", "-c", 'cliphist decode "$1" | head -c 20001', "sh", itemId]
         stdout: StdioCollector {
             onStreamFinished: {
+                // A pinned or image row may have been selected meanwhile; this text would hide its preview.
+                let w = root._wanted
+                if (!w || w.image || w.key || w.id !== previewProc.itemId) return
                 let cut  = text.length > 20000
                 let body = cut ? text.slice(0, 20000) : text
                 root.previewText = body.split("\n").slice(0, 40).join("\n")
@@ -262,9 +304,19 @@ Item {
             return
         }
         if (pin) root._unpin(pin)
-        deleter.input = item.line + "\n"
-        deleter.running = true
         root.history = root.history.filter(h => h.id !== item.id)
+        root._deleteQueue.push(item.line)
+        root._flushDeletes()
+    }
+
+    // Deletes made while cliphist is busy wait here and go out together, so quick presses all reach cliphist.
+    property var _deleteQueue: []
+
+    function _flushDeletes() {
+        if (deleter.running || root._deleteQueue.length === 0) return
+        deleter.input = root._deleteQueue.join("\n") + "\n"
+        root._deleteQueue = []
+        deleter.running = true
     }
 
     Process {
@@ -276,6 +328,9 @@ Item {
             write(input)
             stdinEnabled = false
         }
-        onExited: stdinEnabled = true
+        onExited: {
+            stdinEnabled = true
+            Qt.callLater(root._flushDeletes)
+        }
     }
 }

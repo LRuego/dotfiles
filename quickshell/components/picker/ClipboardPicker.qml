@@ -219,6 +219,8 @@ Picker {
                         : root.current.key ? "file://" + root.current.image : ClipboardService.thumbUrl(root.current.id)
             fillMode:     Image.PreserveAspectFit
             asynchronous: true
+            // Pins point at the full image (often a 4K screenshot); decode it at the thumbnails' size.
+            sourceSize:   Qt.size(480, 480)
         },
         Text {
             visible:        !root.current?.image

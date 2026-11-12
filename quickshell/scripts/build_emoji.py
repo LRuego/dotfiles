@@ -45,7 +45,7 @@ def fetch(url):
 
 def plain(seq):
     # FE0F (emoji presentation) is optional in the font's ligatures and in CLDR keys.
-    return seq.replace("️", "")
+    return seq.replace("\ufe0f", "")
 
 
 def drawable():
@@ -79,6 +79,8 @@ def main():
     can_draw = drawable()
     words = keywords()
     entries, order, tones = {}, [], {}
+    # Bases by their FE0F-less form: a tone variant drops FE0F ("🖐🏽"), while the base entry keeps it ("🖐️").
+    by_plain = {}
     group = None
     for line in fetch(EMOJI_TEST).splitlines():
         if line.startswith("# group:"):
@@ -92,11 +94,12 @@ def main():
             continue
         used = {t for t in TONES if t in emoji}
         if used:
-            base = "".join(c for c in emoji if c not in TONES)
-            if len(used) == 1 and base in entries:
+            base = by_plain.get(plain("".join(c for c in emoji if c not in TONES)))
+            if len(used) == 1 and base:
                 tones.setdefault(base, [None] * 5)[TONES.index(used.pop())] = emoji
             continue
         entries[emoji] = (name, group)
+        by_plain[plain(emoji)] = emoji
         order.append(emoji)
 
     lines = []

@@ -29,7 +29,6 @@ PanelWindow {
     property int    footerHeight:   30
     default property alias content:     column.data
     property alias         previewBody: previewBodySlot.data
-    readonly property int  previewBodyHeight: previewBodySlot.height
 
     signal shown()
     signal dismissed()

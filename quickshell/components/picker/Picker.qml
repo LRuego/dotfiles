@@ -51,9 +51,8 @@ PickerWindow {
     readonly property alias input: search.input
 
     // --- FOOTER ---
-    property var    actionHints: []
     readonly property var leaveHints: root.searching ? [["tab", "done"]] : [["tab", "search"], ["esc", "close"]]
-    property var    hints:       root.actionHints.concat(root.leaveHints)
+    property var    hints:       root.leaveHints
     property string footerText:  ""
     property string footerExtra: ""
 
@@ -270,7 +269,7 @@ PickerWindow {
             currentIndex:    root.selected
             highlightMoveDuration: 0
             onCurrentIndexChanged: positionViewAtIndex(currentIndex, ListView.Contain)
-            model:    root.columns === 1 ? root.items : []
+            model:    ScriptModel { values: root.columns === 1 ? root.items : [] }
             delegate: root.listDelegate
         }
 
@@ -289,7 +288,7 @@ PickerWindow {
             highlightMoveDuration: 0
             onCurrentIndexChanged: positionViewAtIndex(currentIndex, GridView.Contain)
             cacheBuffer: root.cellHeight * 4
-            model:    root.columns > 1 ? root.items : []
+            model:    ScriptModel { values: root.columns > 1 ? root.items : [] }
             delegate: root.gridDelegate
         }
     }

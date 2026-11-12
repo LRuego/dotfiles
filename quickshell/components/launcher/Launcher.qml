@@ -58,7 +58,7 @@ PickerWindow {
         } else if (event.key === Qt.Key_Up) {
             svc.move(-1)
         } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-            svc.activate(svc.selected, shift || ctrl)
+            svc.activateSelected(shift || ctrl)
         } else if (event.key === Qt.Key_Tab) {
             if (svc.mode === "run")                                 svc.complete()
             else if (["actions", "fileactions"].includes(svc.mode)) svc.hideActions()
@@ -81,7 +81,7 @@ PickerWindow {
         if (pos.x === root._lastMouse.x && pos.y === root._lastMouse.y) return
         let first = root._lastMouse.x < 0
         root._lastMouse = pos
-        if (!first) LauncherService.selected = index
+        if (!first) LauncherService.select(index)
     }
 
     // --- FOOTER HINTS ---

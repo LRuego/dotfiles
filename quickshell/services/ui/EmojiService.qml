@@ -43,7 +43,7 @@ Item {
         onLoaded: {
             root.emoji = root._rows(text()).map((f, i) => {
                 let nameWords = f[1].toLowerCase().split(/[\s:,]+/)
-                return { char: f[0], name: f[1], bare: f[1].toLowerCase(), keywords: f[2], nameWords: nameWords,
+                return { set: "emoji", char: f[0], name: f[1], low: f[1].toLowerCase(), bare: f[1].toLowerCase(), keywords: f[2], nameWords: nameWords,
                          words: nameWords.concat(f[2].split(" ")), group: f[3], tones: f[4] ? f[4].split(",") : [], order: i }
             })
         }
@@ -56,7 +56,8 @@ Item {
         onLoaded: {
             root.glyphs = root._rows(text()).map((f, i) => {
                 let words = f[1].toLowerCase().split(/[-_\s]+/)
-                return { char: f[0], name: f[1], bare: f[1].slice(f[1].indexOf("-") + 1).replace(/_/g, " "),
+                return { char: f[0], name: f[1], low: f[1].toLowerCase(),
+                         bare: f[1].slice(f[1].indexOf("-") + 1).replace(/_/g, " ").toLowerCase(),
                          keywords: root._codePoint(f[0]) + " · " + (root.packNames[f[2]] ?? f[2]),
                          nameWords: words, words: words, group: f[2], tones: [], order: i }
             })
@@ -68,8 +69,8 @@ Item {
         printErrors: false
         onLoaded: {
             root.symbols = root._rows(text()).map((f, i) => {
-                let words = f[1].split(/[\s-]+/)
-                return { char: f[0], name: f[1], bare: f[1], keywords: root._codePoint(f[0]) + " · " + f[2],
+                let words = f[1].toLowerCase().split(/[\s-]+/)
+                return { char: f[0], name: f[1], low: f[1].toLowerCase(), bare: f[1].toLowerCase(), keywords: root._codePoint(f[0]) + " · " + f[2],
                          nameWords: words, words: words, group: f[2], tones: [], order: i }
             })
         }
@@ -96,13 +97,13 @@ Item {
     }
 
     // Name equal, name start, name word start, keyword start, then name anywhere; recents, then table order inside each.
-    // Every query word must start a word of the name or keywords.
+    // Every query word must start a word of the name or keywords. Names are lowercased once at load (`low`).
     function _search(list, q) {
         let words = q.split(/\s+/).filter(w => w)
         let now   = Date.now()
         let hits  = []
         for (let e of list) {
-            let name = e.name.toLowerCase()
+            let name = e.low
             if (!words.every(w => e.words.some(x => x.startsWith(w))) && !name.includes(q)) continue
             let tier = name === q || e.bare === q ? 0
                      : name.startsWith(q) || e.bare.startsWith(q) ? 1
@@ -177,14 +178,22 @@ Item {
                 let data = JSON.parse(text())
                 root.usage = data.usage ?? {}
                 root.tones = data.tones ?? {}
-            } catch (e) {}
+            } catch (e) {
+                // Saving over it would lose recents and tone choices: keep a copy and stop saving this session.
+                if (text().trim() === "") return
+                root._loadFailed = true
+                console.warn("[EmojiService] emoji.json is unreadable; kept a .bad copy, not saving until fixed:", e)
+                Quickshell.execDetached(["cp", stateFile.path, stateFile.path + ".bad-" + Date.now()])
+            }
         }
     }
+
+    property bool _loadFailed: false
 
     Timer {
         id:          saveDelay
         interval:    1000
-        onTriggered: stateFile.setText(JSON.stringify({ usage: root.usage, tones: root.tones }))
+        onTriggered: if (!root._loadFailed) stateFile.setText(JSON.stringify({ usage: root.usage, tones: root.tones }))
     }
 
     // --- COPY ---

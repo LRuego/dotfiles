@@ -48,9 +48,13 @@ Item {
     Process {
         id: fzf
         property string query: ""
+        // fzf answers with line numbers into what it was given, so the app list it saw is kept for ranking:
+        // a desktop-entry rescan mid-search would otherwise map them to the wrong apps.
+        property var snapshot: []
         stdinEnabled: true
         command: ["fzf", "--filter", query, "--delimiter", "\t", "--nth", "2,3", "--tiebreak", "begin,length"]
         onStarted: {
+            snapshot = root.apps
             write(root.candidates)
             stdinEnabled = false // closes stdin so fzf starts matching
         }
@@ -64,7 +68,7 @@ Item {
             onStreamFinished: {
                 if (fzf.query !== root._wanted) return
                 let indexes = text.split("\n").filter(l => l !== "").map(l => parseInt(l))
-                root.searched(fzf.query, root._rank(fzf.query, indexes))
+                root.searched(fzf.query, root._rank(fzf.query, indexes, fzf.snapshot))
             }
         }
     }
@@ -72,12 +76,12 @@ Item {
     // Exact name, then name prefix, then word-start prefix, then the rest; frecency then fzf order inside each.
     // fzf also matches scattered letters across genericName and keywords ("nvim" in LibreOffice Draw's
     // "drawiNg Vector dIagraM"), so a hit that isn't a name match must have every query word as-is in that text.
-    function _rank(query, indexes) {
+    function _rank(query, indexes, apps) {
         let q     = query.trim().toLowerCase()
         let words = q.split(/\s+/)
         let now   = Date.now()
-        return indexes.map((i, order) => {
-            let app  = root.apps[i]
+        return indexes.filter(i => apps[i]).map((i, order) => {
+            let app  = apps[i]
             let name = app.name.toLowerCase()
             let tier = name === q ? 0
                      : name.startsWith(q) ? 1
@@ -292,14 +296,22 @@ Item {
                 root.files    = data.files ?? {}
                 root.calcs    = data.calcs ?? []
                 root.bangEdits = data.bangs ?? {}
-            } catch (e) {}
+            } catch (e) {
+                // Saving over it would wipe frecency, pins and history: keep a copy and stop saving this session.
+                if (text().trim() === "") return
+                root._loadFailed = true
+                console.warn("[AppIndexService] launcher.json is unreadable; kept a .bad copy, not saving until fixed:", e)
+                Quickshell.execDetached(["cp", root.statePath, root.statePath + ".bad-" + Date.now()])
+            }
         }
     }
+
+    property bool _loadFailed: false
 
     Timer {
         id:          saveDelay
         interval:    1000
-        onTriggered: stateFile.setText(JSON.stringify({ usage: root.usage, pins: root.pins, commands: root.commands, files: root.files, calcs: root.calcs, bangs: root.bangEdits }))
+        onTriggered: if (!root._loadFailed) stateFile.setText(JSON.stringify({ usage: root.usage, pins: root.pins, commands: root.commands, files: root.files, calcs: root.calcs, bangs: root.bangEdits }))
     }
 
     // --- RUNNING WINDOWS ---

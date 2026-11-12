@@ -53,6 +53,7 @@ Item {
         // Opens with the query filled in, e.g. `qs ipc call launcher search "!aw hyprland"`.
         function search(text: string): void {
             root.show()
+            root.setTab("apps")
             root.query = text
         }
     }
@@ -110,6 +111,8 @@ Item {
 
     function _refresh() {
         root.selected = 0
+        root._moved   = false
+        root._pendingActivate = null
         let q    = root.query.trim()
         let mode = root._modeFor(root.tab, root.query)
         if (mode === "hidden")    root._loadHidden()
@@ -119,7 +122,8 @@ Item {
             pathDelay.restart()
         } else {
             if (q !== "" && mode === "apps" || mode === "calc" && root._isMath(q)) AppIndexService.search(q)
-            if (mode === "calc") calcDelay.restart()
+            // After `=` only math goes to qalc: words are history filters (qalc reads them as units).
+            if (mode === "calc" && root._isMath(root._calcExpr(q))) calcDelay.restart()
         }
     }
 
@@ -133,7 +137,8 @@ Item {
             if (query !== root.query.trim()) return
             root.appQuery   = query
             root.appResults = results.slice(0, 30)
-            root.selected   = 0
+            if (!root._moved) root.selected = 0
+            root._runPending()
         }
     }
 
@@ -229,7 +234,13 @@ Item {
             Quickshell.execDetached(["sh", "-c", 'printf "%s\\n" "$1" | wl-copy --type text/uri-list', "sh", root._fileUrl(f.path)])
             break
         case "yazi": Quickshell.execDetached(Array.from(UserConfig.launcherTerminal).concat(["yazi", f.path])); break
-        case "term": Quickshell.execDetached([Array.from(UserConfig.launcherTerminal)[0], "--working-directory=" + f.dir]); break
+        case "term": {
+            let term = Array.from(UserConfig.launcherTerminal)
+            // ghostty takes the folder as a flag; any other terminal starts from a shell already in it.
+            if (term[0].endsWith("ghostty")) Quickshell.execDetached([term[0], "--working-directory=" + f.dir])
+            else Quickshell.execDetached(["sh", "-c", 'cd "$1" && shift && exec "$@"', "sh", f.dir, term[0]])
+            break
+        }
         case "with": {
             let browser = Array.from(UserConfig.launcherBrowser)
             if (row.browser && browser.length > 0) Quickshell.execDetached(browser.concat([root._fileUrl(f.path)]))
@@ -267,7 +278,7 @@ Item {
     property var    calcTemp: null
     property string calcFor:  ""
 
-    // A leading `=` only lists past results, so it's dropped before qalc sees the text.
+    // A leading `=` lists up to 50 past results; a math expression after it is also calculated, so the `=` is dropped first.
     function _calcExpr(q) {
         return q.trim().replace(/^=\s*/, "")
     }
@@ -301,7 +312,8 @@ Item {
     Process {
         id: calcProc
         property string expr: ""
-        command: ["sh", "-c", 'qalc -- "$1" 2>/dev/null | tail -n 1; [ -n "$2" ] && qalc -- "$2" 2>/dev/null | tail -n 1',
+        // printf keeps one line per reading even when qalc prints nothing, so line 1 is always the temperature one.
+        command: ["sh", "-c", 'printf "%s\\n" "$(qalc -- "$1" 2>/dev/null | tail -n 1)"; [ -n "$2" ] && printf "%s\\n" "$(qalc -- "$2" 2>/dev/null | tail -n 1)"',
                   "sh", expr, root._tempExpr(expr)]
         stdout: StdioCollector {
             onStreamFinished: {
@@ -313,6 +325,7 @@ Item {
                 root.calcFor  = calcProc.expr
                 // The query moved on while qalc ran.
                 if (root.mode === "calc" && root._calcExpr(root.query) !== calcProc.expr) calcDelay.restart()
+                root._runPending()
             }
         }
     }
@@ -352,7 +365,7 @@ Item {
             let excludes = []
             for (let e of UserConfig.launcherFileExcludes) excludes.push("--exclude", e)
             return ["sh", "-c",
-                't="$1"; f="$2"; shift 2; fd --fixed-strings --one-file-system --max-results 300 "$@" -- "$t" "$HOME" 2>/dev/null | fzf --filter "$f" | head -40',
+                't="$1"; f="$2"; shift 2; fd --fixed-strings --one-file-system --max-results 2000 "$@" -- "$t" "$HOME" 2>/dev/null | fzf --filter "$f" | head -40',
                 "sh", term.split(/\s+/)[0], term].concat(excludes)
         }
         stdout: StdioCollector {
@@ -360,7 +373,8 @@ Item {
                 if (filesProc.term !== root._filesTerm(root.query)) return
                 root.filesFor    = filesProc.term
                 root.fileResults = text.split("\n").filter(l => l !== "")
-                root.selected    = 0
+                if (!root._moved) root.selected = 0
+                root._runPending()
             }
         }
         onRunningChanged: {
@@ -415,8 +429,10 @@ Item {
 
     // Thumbnails: the shared freedesktop cache (named by the md5 of the file's URI) when another app made one, else the
     // launcher's own cache, regenerated when the file is newer.
+    // GLib's URI escaping: everything but unreserved characters, sub-delims, ":", "@" and "/" (encodeURI leaves # and ?).
     function _thumbName(path) {
-        return Qt.md5("file://" + encodeURI(path)) + ".png"
+        let uri = path.replace(/[^A-Za-z0-9\-._~!$&'()*+,;=:@\/]/g, c => encodeURIComponent(c))
+        return Qt.md5("file://" + uri) + ".png"
     }
 
     readonly property string _previewTarget: {
@@ -448,7 +464,8 @@ Item {
     Process {
         id: previewProc
         property string path: ""
-        command: ["sh", "-c",
+        // Under timeout, and the body is read from regular files only, so a FIFO or a stuck mount can't hold previews up.
+        command: ["timeout", "8", "sh", "-c",
             'p="$1"; shared="$2"; own="$3"; d=$(date -r "$p" "+%Y-%m-%d %H:%M" 2>/dev/null); ' +
             'if [ -d "$p" ]; then echo folder; echo "$(ls -A -- "$p" 2>/dev/null | wc -l) items"; echo "$d"; echo; echo ---; ' +
             'ls -A -p --group-directories-first -- "$p" 2>/dev/null | head -n 40; exit; fi; ' +
@@ -461,7 +478,7 @@ Item {
                     '*) timeout 5 pdftoppm -png -singlefile -scale-to 512 -f 1 -l 1 -- "$p" "${own%.png}" >/dev/null 2>&1;; esac; ' +
                     '[ -s "$own" ] && t="$own"; fi;; esac; ' +
             'echo "${m%%;*}"; du -h --apparent-size -- "$p" | cut -f1; echo "$d"; echo "$t"; echo ---; ' +
-            'case "$m" in *charset=binary*) ;; *) head -c 4000 -- "$p" | head -n 40;; esac',
+            '[ -f "$p" ] || exit 0; case "$m" in *charset=binary*) ;; *) head -c 4000 -- "$p" | head -n 40;; esac',
             "sh", path, root._home + "/.cache/thumbnails/large/" + root._thumbName(path),
             root._home + "/.cache/quickshell/launcher-thumbs/" + root._thumbName(path)]
         stdout: StdioCollector {
@@ -717,9 +734,23 @@ Item {
 
     Process {
         id: unhideProc
-        property string id: ""
-        command: [Quickshell.shellPath("scripts/hide_app.sh"), "--unhide", id]
-        onExited: root._loadHidden()
+        property var ids: []
+        command: [Quickshell.shellPath("scripts/hide_app.sh"), "--unhide"].concat(ids)
+        onExited: {
+            root._loadHidden()
+            if (root._unhideQueue.length > 0) root._unhide(null)
+        }
+    }
+
+    // Unhides queue up while a run is busy, then go out together.
+    property var _unhideQueue: []
+
+    function _unhide(id) {
+        if (id && !root._unhideQueue.includes(id)) root._unhideQueue = root._unhideQueue.concat([id])
+        if (unhideProc.running || root._unhideQueue.length === 0) return
+        unhideProc.ids     = root._unhideQueue
+        root._unhideQueue  = []
+        unhideProc.running = true
     }
 
     function _hiddenRows() {
@@ -870,6 +901,8 @@ Item {
     }
 
     readonly property var rows: {
+        // Closed: nothing to build (window titles and frecency would otherwise rebuild rows in the background).
+        if (root.open !== true) return []
         let q = root.query.trim()
 
         if (root.mode === "fileactions") return root._fileActionRows()
@@ -929,7 +962,51 @@ Item {
     onRowsChanged: if (root.selected >= root.rows.length) root.selected = Math.max(0, root.rows.length - 1)
 
     function move(delta) {
-        root.selected = Math.max(0, Math.min(root.rows.length - 1, root.selected + delta))
+        root.select(root.selected + delta)
+    }
+
+    // User moves (keys, hover) survive results landing for the same query.
+    property bool _moved: false
+
+    function select(index) {
+        root.selected = Math.max(0, Math.min(root.rows.length - 1, index))
+        root._moved   = true
+    }
+
+    // --- ENTER BEFORE RESULTS ---
+    // Results come from separate processes, so for a moment the rows can belong to the previous query. Enter then
+    // waits for the current query's results and acts on them; changing the query drops it.
+    property var _pendingActivate: null
+
+    function _stale() {
+        let q = root.query.trim()
+        switch (root.mode) {
+        case "apps":  return q !== "" && root.appQuery !== q
+        case "calc": {
+            let expr = root._calcExpr(q)
+            return (root._isMath(expr) && root.calcFor !== expr) || (root._isMath(q) && root.appQuery !== q)
+        }
+        case "files": {
+            let term = root._filesTerm(root.query)
+            return term !== "" && root.filesFor !== term
+        }
+        default:      return false
+        }
+    }
+
+    function activateSelected(alt) {
+        if (root._stale()) {
+            root._pendingActivate = { alt: alt }
+            return
+        }
+        root.activate(root.selected, alt)
+    }
+
+    function _runPending() {
+        if (!root._pendingActivate || root._stale()) return
+        let alt = root._pendingActivate.alt
+        root._pendingActivate = null
+        Qt.callLater(() => root.activate(root.selected, alt))
     }
 
     // --- ACTIVATION ---
@@ -983,9 +1060,7 @@ Item {
             root.query = "!bangs "
             return
         case "hidden":
-            if (unhideProc.running) return
-            unhideProc.id      = row.id
-            unhideProc.running = true
+            root._unhide(row.id)
             return
         case "file":
             Quickshell.execDetached(["xdg-open", alt ? row.dir : row.path])

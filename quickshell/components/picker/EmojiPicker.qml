@@ -326,7 +326,7 @@ Picker {
                     Rectangle {
                         id: chip
                         required property var modelData
-                        readonly property bool isEmoji: EmojiService.emoji.includes(chip.modelData.base)
+                        readonly property bool isEmoji: chip.modelData.base?.set === "emoji"
                         width:  pickedText.implicitWidth + 10
                         height: 28
                         radius: Theme.cornerRadius - 2
