@@ -40,7 +40,7 @@ Menu {
     Rectangle {
         width:  parent.width
         height: 1
-        color:  Theme.overlay
+        color:  ThemeState.border
     }
 
     // --- CAPTURE ---
@@ -77,7 +77,7 @@ Menu {
 
                     Text {
                         text:           modelData.title
-                        color:          captureItem.active ? ThemeState.accent : Theme.text
+                        color:          captureItem.active ? ThemeState.accent : ThemeState.text
                         font.family:    Theme.fontFamily
                         font.pixelSize: Theme.fontSizeSmall
                     }
@@ -113,7 +113,7 @@ Menu {
         visible: VncService.active
         width:   parent.width
         height:  1
-        color:   Theme.overlay
+        color:   ThemeState.border
     }
 
     MenuSectionLabel {
@@ -161,7 +161,7 @@ Menu {
 
                     Text {
                         text:           VncService.clientName(modelData)
-                        color:          Theme.text
+                        color:          ThemeState.text
                         font.family:    Theme.fontFamily
                         font.pixelSize: Theme.fontSizeSmall
                     }
@@ -191,7 +191,7 @@ Menu {
     Rectangle {
         width:  parent.width
         height: 1
-        color:  Theme.overlay
+        color:  ThemeState.border
     }
 
     // --- FOOTER ---

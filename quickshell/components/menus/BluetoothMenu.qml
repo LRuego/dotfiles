@@ -49,7 +49,7 @@ Menu {
     Rectangle {
         width:  parent.width
         height: 1
-        color:  Theme.overlay
+        color:  ThemeState.border
     }
 
     // --- MY DEVICES SECTION ---
@@ -129,7 +129,7 @@ Menu {
                     model: [
                         { text: "Auto-Connect",  checked: modelData.trusted, closeOnClick: false,
                         action: () => modelData.trusted = !modelData.trusted },
-                        { text: "Forget Device", disabled: true, action: () => modelData.forget() }
+                        { text: "Forget Device", destructive: true, action: () => modelData.forget() }
                     ]
                 }
 
@@ -151,7 +151,7 @@ Menu {
 
                         Text {
                             text:    modelData.name || modelData.deviceName
-                            color:   deviceItem.active ? ThemeState.accent : Theme.text
+                            color:   deviceItem.active ? ThemeState.accent : ThemeState.text
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSizeSmall
                             elide:   Text.ElideRight
@@ -183,7 +183,7 @@ Menu {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 anchors.verticalCenter:   parent.verticalCenter
                                 text:  "•"
-                                color: Theme.overlay
+                                color: ThemeState.border
                                 font.family: Theme.fontFamilyAlt
                                 font.pixelSize: Theme.fontSizeSmall
                             }
@@ -213,7 +213,7 @@ Menu {
     Rectangle {
         width:   parent.width
         height:  1
-        color:   Theme.overlay
+        color:   ThemeState.border
         visible: BluetoothService.powered
     }
 
@@ -238,7 +238,7 @@ Menu {
             delegate: MenuItem {
                 width: ListView.view.width
                 implicitHeight: 46
-                hoverColor: Theme.surface1
+                hoverColor: ThemeState.hover
                 radius: 0 // full-bleed row, no inset corners to round
 
                 RowLayout {
@@ -257,7 +257,7 @@ Menu {
                         Layout.fillWidth: true
                         Layout.alignment: Qt.AlignVCenter
                         text:    modelData.name
-                        color:   Theme.text
+                        color:   ThemeState.text
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSizeSmall
                         elide:   Text.ElideRight
@@ -268,12 +268,12 @@ Menu {
                         Layout.preferredWidth:  56
                         Layout.preferredHeight: 26
                         radius:  Theme.cornerRadius
-                        color:   pairMouse.containsMouse ? ThemeState.hover : Theme.overlay
+                        color:   pairMouse.containsMouse ? ThemeState.hover : ThemeState.border
 
                         Text {
                             anchors.centerIn: parent
                             text:  "Pair"
-                            color: Theme.text
+                            color: ThemeState.text
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSizeTiny
                             font.bold: true
@@ -305,7 +305,7 @@ Menu {
     Rectangle {
         width:   parent.width
         height:  1
-        color:   Theme.overlay
+        color:   ThemeState.border
         visible: BluetoothService.powered && root.hasScanned && BluetoothService.availableDevices.length > 0
     }
 

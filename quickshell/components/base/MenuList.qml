@@ -2,6 +2,7 @@
 import QtQuick
 import QtQuick.Controls
 import qs.core
+import qs.services.ui
 
 // Shared scrollable row list: caps height at `maxVisible` rows. Delegates must use `width: ListView.view.width`.
 ListView {
@@ -14,7 +15,7 @@ ListView {
 
     height: {
         if (count <= maxVisible) return contentHeight
-        let item = contentItem.children[0]
+        let item = itemAtIndex(0)
         if (!item) return maxVisible * 48
         return (item.height * maxVisible) + (spacing * (maxVisible - 1))
     }
@@ -25,7 +26,7 @@ ListView {
         contentItem: Rectangle {
             implicitWidth: 4
             radius:        2
-            color:         Theme.overlay
+            color:         ThemeState.border
         }
         background: Item {}
     }

@@ -36,22 +36,17 @@ PanelWindow {
     signal dismissed()
     onDismissed: NotificationService.centerVisible = false
 
-    Timer {
-        id:       focusDelay
-        interval: 50
-        onTriggered: FocusService.registerMenu(root)
-    }
-
     Component.onCompleted: {
-        focusDelay.start()
         slideAnim.start()
         fadeAnim.start()
     }
 
-    // The Loader destroys the center on close; drop it from the focus grab so no dead window holds it
-    Component.onDestruction: {
-        focusDelay.stop()
-        FocusService.unregisterMenu(root)
+    // No grab: a click outside closes the center and still lands where it was aimed.
+    ClickAway {
+        active: true
+        key:    "notification-center"
+        inside: [panelHover]
+        onClickedAway: root.dismissed()
     }
 
     mask: Region { item: panel }
@@ -80,6 +75,8 @@ PanelWindow {
     // --- PANEL ---
     Rectangle {
         id:      panel
+
+        HoverHandler { id: panelHover }
         anchors {
             top:    parent.top
             bottom: parent.bottom

@@ -1,5 +1,6 @@
 // components/base/MarqueeText.qml
 import QtQuick
+import Quickshell
 
 // Single-line Text that scrolls instead of eliding: when it's wider than its box it slides to the end,
 // pauses, and slides back. Fits = plain static text. Use it like Text: set width, text, color, font.
@@ -26,10 +27,11 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
     }
 
+    // Item visibility stays true inside a hidden menu window, so the window is checked too.
     SequentialAnimation {
         id:      scroll
         loops:   Animation.Infinite
-        running: root.overflowing && root.running && root.visible
+        running: root.overflowing && root.running && root.visible && (root.QsWindow.window?.visible ?? false)
 
         PauseAnimation  { duration: root.pause }
         NumberAnimation { target: label; property: "x"; to: -root._overflow; duration: root._overflow / root.speed * 1000; easing.type: Easing.InOutSine }

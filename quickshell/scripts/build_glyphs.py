@@ -30,9 +30,17 @@ SYMBOLS = {
 }
 
 
+# Unicode categories that draw nothing (format, control, spaces, combining marks): useless as picks.
+INVISIBLE = {"Cf", "Cc", "Zs", "Zl", "Zp", "Mn", "Me"}
+
+
 def font_path():
-    out = subprocess.run(["fc-match", "-f", "%{file}", FAMILY], capture_output=True, text=True, check=True)
-    return out.stdout
+    # fc-match always answers, falling back to another font when the family is missing; refuse that.
+    out = subprocess.run(["fc-match", "-f", "%{family}\n%{file}", FAMILY], capture_output=True, text=True, check=True)
+    families, path = out.stdout.split("\n", 1)
+    if FAMILY not in families.split(","):
+        raise SystemExit(f"{FAMILY} is not installed (fc-match gave {families}); not overwriting the tables")
+    return path
 
 
 def main():
@@ -51,7 +59,7 @@ def main():
             for lo, hi in ranges:
                 for cp in range(lo, hi + 1):
                     name = unicodedata.name(chr(cp), "")
-                    if cp in seen or cp not in cmap or not name:
+                    if cp in seen or cp not in cmap or not name or unicodedata.category(chr(cp)) in INVISIBLE:
                         continue
                     seen.add(cp)
                     count += 1

@@ -50,9 +50,11 @@ Module {
             }
         }
 
-        TailscaleMenu {
-            id:         tsPopup
-            anchorItem: tsModule
+        MenuSlot {
+            id: tsPopup
+            TailscaleMenu {
+                anchorItem: tsModule
+            }
         }
 
         IconLabel {
@@ -96,9 +98,11 @@ Module {
             }
         }
 
-        BluetoothMenu {
-            id:         btPopup
-            anchorItem: btItem
+        MenuSlot {
+            id: btPopup
+            BluetoothMenu {
+                anchorItem: btItem
+            }
         }
 
         IconLabel {
@@ -116,9 +120,11 @@ Module {
         isHidden: !(moduleHover.hovered || VncService.clients.length > 0 || VncService.transitioning || BarState.peekMode || vncMenu.open)
         onClicked: vncMenu.open = !vncMenu.open
 
-        VncMenu {
-            id:         vncMenu
-            anchorItem: vncItem
+        MenuSlot {
+            id: vncMenu
+            VncMenu {
+                anchorItem: vncItem
+            }
         }
 
         IconLabel {
@@ -135,9 +141,11 @@ Module {
         isHidden: !(UsbService.storageDevices.length > 0 || BarState.peekMode || usbMenu.open)
         onClicked: usbMenu.open = !usbMenu.open
 
-        UsbMenu {
-            id:         usbMenu
-            anchorItem: usbModule
+        MenuSlot {
+            id: usbMenu
+            UsbMenu {
+                anchorItem: usbModule
+            }
         }
 
         IconLabel {

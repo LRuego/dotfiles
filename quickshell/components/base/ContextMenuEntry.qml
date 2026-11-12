@@ -11,42 +11,11 @@ Item {
     property int          menuWidth: 200
 
     signal closeAll()
+    // Rows with children don't trigger: the menu swaps to their entries in place
+    signal enterSubmenu()
 
     width:          parent?.width ?? 200
     implicitHeight: entry.isSeparator ? 9 : 22
-
-    property var subMenuInstance: null
-
-    function openSubMenu() {
-        if (subMenuInstance) return
-        let comp = Qt.createComponent("ContextMenu.qml")
-        if (comp.status !== Component.Ready) {
-            console.log("[ContextMenuEntry] Failed to load ContextMenu:", comp.errorString())
-            return
-        }
-        subMenuInstance = comp.createObject(entryRoot, {
-            "open":       true,
-            "anchorItem": entryRoot,
-            "menuHandle": entryRoot.entry,
-            "menuWidth":  entryRoot.menuWidth
-        })
-        subMenuInstance.closedAll.connect(() => entryRoot.closeAll())
-        subMenuInstance.dismissed.connect(() => {
-            if (subMenuInstance) {
-                subMenuInstance.destroy()
-                subMenuInstance = null
-            }
-        })
-    }
-
-    function closeSubMenu() {
-        if (subMenuInstance) {
-            subMenuInstance.destroy()
-            subMenuInstance = null
-        }
-    }
-
-    Component.onDestruction: closeSubMenu()
 
     // --- SEPARATOR ---
     Rectangle {
@@ -54,7 +23,7 @@ Item {
         anchors.centerIn: parent
         width:            parent.width - 20
         height:           1
-        color:            Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.12)
+        color:            Qt.rgba(ThemeState.text.r, ThemeState.text.g, ThemeState.text.b, 0.12)
     }
 
     // --- MENU ITEM ---
@@ -66,6 +35,7 @@ Item {
         contentSpacing: 4
         radius:         5
         hoverColor:     ThemeState.accent
+        disabled:       !entry.enabled
 
         // Hovered rows sit on the accent pill, so their text flips to the base colour.
         readonly property color textColor: !entry.enabled ? Theme.subtext : (hovered ? Theme.base : ThemeState.text)
@@ -74,19 +44,11 @@ Item {
             if (!entry.enabled) return
             if (button === Qt.LeftButton) {
                 if (entry.hasChildren) {
-                    openSubMenu()
+                    entryRoot.enterSubmenu()
                 } else {
                     entry.triggered()
                     entryRoot.closeAll()
                 }
-            }
-        }
-
-        onHoveredChanged: {
-            if (hovered && entry.hasChildren) {
-                openSubMenu()
-            } else if (!hovered) {
-                closeSubMenu()
             }
         }
 

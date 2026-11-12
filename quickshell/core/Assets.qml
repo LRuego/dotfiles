@@ -7,27 +7,15 @@ QtObject {
         return Qt.resolvedUrl("../assets/" + path);
     }
 
-    function get(name) {
-        if (!name || name === "")
-            return placeholder;
-        if (name.startsWith("/") || name.startsWith("file://") || name.startsWith("http"))
-            return name;
-        if (/\.[a-zA-Z]+$/.test(name))
-            return _resolve("icons/" + name);
-        return _resolve("icons/" + name + ".svg");
-    }
-
     // Icons from Phosphor Icons (https://phosphoricons.com) — MIT License
 
     // --- UTIL ---
-    readonly property string placeholder:           _resolve("icons/placeholder-fill.svg")
     readonly property string packageIcon:           _resolve("icons/package-fill.svg")
 
     // --- UI ELEMENTS ---
     readonly property string reload:                _resolve("icons/arrows-clockwise-fill.svg")
     readonly property string caretDown:             _resolve("icons/caret-down-fill.svg")
     readonly property string caretLeft:             _resolve("icons/caret-left-fill.svg")
-    readonly property string info:                  _resolve("icons/info.svg")
     readonly property string panelLeft:             _resolve("icons/panel-left.svg")
     readonly property string play:                  _resolve("icons/play.svg")
     readonly property string settings:              _resolve("icons/settings.svg")
@@ -81,9 +69,9 @@ QtObject {
     readonly property string bluetoothOff:          _resolve("icons/bluetooth-slash.svg")
     readonly property string networkOff:            _resolve("icons/plugs-fill.svg")
     readonly property string networkWired:          _resolve("icons/network-wired-fill.svg")
-    readonly property string networkWiFiHigh:       _resolve("icons/wifi-high-fill.svg")
-    readonly property string networkWiFiMed:        _resolve("icons/wifi-medium-fill.svg")
-    readonly property string networkWiFiLow:        _resolve("icons/wifi-low-fill.svg")
+    readonly property string networkWiFiHigh:       _resolve("icons/wifi-high.svg")
+    readonly property string networkWiFiMed:        _resolve("icons/wifi-medium.svg")
+    readonly property string networkWiFiLow:        _resolve("icons/wifi-low.svg")
     readonly property string usb:                   _resolve("icons/devices/usb.svg")
 
     // --- SYSTEM RESOURCES ---
@@ -93,7 +81,5 @@ QtObject {
 
     // --- NOTIFICATIONS ---
     readonly property string bell:                  _resolve("icons/bell-fill.svg")
-    readonly property string bellRinging:           _resolve("icons/bell-ringing-fill.svg")
     readonly property string notificationFallback:  _resolve("icons/bell-ringing-fill.svg")
-    readonly property string inbox:                 _resolve("icons/tray.svg")
 }

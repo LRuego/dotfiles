@@ -67,9 +67,11 @@ Module {
             textSize:  root.textSize
         }
 
-        CalendarMenu {
-            id:         calendarPopup
-            anchorItem: calendarItem
+        MenuSlot {
+            id: calendarPopup
+            CalendarMenu {
+                anchorItem: calendarItem
+            }
         }
     }
 }

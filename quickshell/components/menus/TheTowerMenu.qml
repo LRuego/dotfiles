@@ -138,7 +138,7 @@ Menu {
     function _levelColor(level) {
         if (level === "ERROR") return Theme.urgent
         if (level === "WARN")  return Theme.warning
-        if (level === "INFO")  return Theme.primary
+        if (level === "INFO")  return ThemeState.accent
         return Theme.subtext   // DEBUG, DRY
     }
 
@@ -212,7 +212,7 @@ Menu {
         Rectangle {
             width:  parent.width
             height: 1
-            color:  Theme.overlay
+            color:  ThemeState.border
         }
 
         // --- SCRIPTS ---
@@ -251,7 +251,7 @@ Menu {
                         iconWidth: 20
                         colorize:  true
                         // Like Tailscale's online/offline peers: only the icon shows the state.
-                        iconColor: scriptItem.part.enabled ? Theme.primary : Theme.overlay
+                        iconColor: scriptItem.part.enabled ? ThemeState.accent : ThemeState.border
                         Layout.alignment: Qt.AlignVCenter
                     }
 
@@ -321,7 +321,7 @@ Menu {
         Rectangle {
             width:  parent.width
             height: 1
-            color:  Theme.overlay
+            color:  ThemeState.border
         }
 
         // --- APPS ---
@@ -365,7 +365,7 @@ Menu {
 
                         Text {
                             text:           modelData.name
-                            color:          Theme.text
+                            color:          ThemeState.text
                             font.family:    Theme.fontFamily
                             font.pixelSize: Theme.fontSizeSmall
                         }
@@ -422,7 +422,7 @@ Menu {
         Rectangle {
             width:  parent.width
             height: 1
-            color:  Theme.overlay
+            color:  ThemeState.border
         }
 
         // --- STATS ROW (one line per counter: Today / All) ---
@@ -474,7 +474,7 @@ Menu {
 
                                 Text {
                                     text:           root._count(root.current.part, modelData[1], statRow.counter)
-                                    color:          Theme.text
+                                    color:          ThemeState.text
                                     font.family:    Theme.fontFamily
                                     font.pixelSize: Theme.fontSizeSmall
                                     font.bold:      true
@@ -489,7 +489,7 @@ Menu {
         Rectangle {
             width:  parent.width
             height: 1
-            color:  Theme.overlay
+            color:  ThemeState.border
         }
 
         // --- LOG TABLE ---
@@ -535,7 +535,7 @@ Menu {
                 anchors.rightMargin: 12
                 anchors.verticalCenter: logHeaderRow.verticalCenter
                 text:                "Debug"
-                color:               TheTowerService.logDebug ? Theme.primary : (debugArea.containsMouse ? Theme.text : Theme.overlay)
+                color:               TheTowerService.logDebug ? ThemeState.accent : (debugArea.containsMouse ? ThemeState.text : ThemeState.border)
                 font.family:         Theme.fontFamily
                 font.pixelSize:      Theme.fontSizeTiny
                 font.bold:           true
@@ -606,7 +606,7 @@ Menu {
                     Rectangle {
                         width:  parent.width - dividerText.width - parent.spacing
                         height: 1
-                        color:  Theme.overlay
+                        color:  ThemeState.border
                         anchors.verticalCenter: parent.verticalCenter
                     }
                 }
@@ -661,7 +661,7 @@ Menu {
         Rectangle {
             width:  parent.width
             height: 1
-            color:  Theme.overlay
+            color:  ThemeState.border
         }
 
         // --- FOOTER ---

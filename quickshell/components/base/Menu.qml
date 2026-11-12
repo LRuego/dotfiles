@@ -28,6 +28,9 @@ PanelWindow {
     WlrLayershell.layer:     WlrLayer.Top
     WlrLayershell.namespace: "quickshell-menu"
     exclusionMode:           ExclusionMode.Ignore // margins are measured from the screen edge, not below the bar
+    // Exclusive on open so Esc works; OnDemand afterwards so a click elsewhere takes the keyboard back.
+    WlrLayershell.keyboardFocus: !root.visible ? WlrKeyboardFocus.None
+                               : (root._takeKeys ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand)
 
     screen: root.anchorItem?.QsWindow.window?.screen ?? null
 
@@ -40,7 +43,24 @@ PanelWindow {
     // if that would run off the screen, then clamped as a last resort.
     // Recomputed when the menu opens (the bar doesn't move while it's open).
     property point _origin: Qt.point(0, 0)
-    onOpenChanged: if (open) _placeUnderAnchor()
+    // Shown only once placed, so the window never maps a frame at its previous spot.
+    property bool  _placed: false
+
+    onOpenChanged: {
+        if (!open) {
+            root._placed = false
+            FocusService.clearMenu(root)
+            return
+        }
+        // The press that closed it was on its own bar button, whose click is now toggling it back open
+        if (clickAway.justClosed()) {
+            root.open = false
+            return
+        }
+        FocusService.requestMenuOpen(root)
+        root._placeUnderAnchor()
+        root._placed = true
+    }
 
     function _placeUnderAnchor() {
         if (!root.anchorItem) return
@@ -61,23 +81,38 @@ PanelWindow {
     implicitWidth:  root.menuWidth
     implicitHeight: Math.max(1, (root.screen?.height ?? 1080) - root._origin.y)
     mask:           Region { item: menuRect }
-    visible:        open && anchorItem !== null
+    visible:        open && _placed && anchorItem !== null
     color:          "transparent"
 
-    // --- FOCUS ---
+    // --- CLOSING ---
+    // No focus grab: the desktop stays usable while a menu is open. A click outside closes it, hovering never does.
+    ClickAway {
+        id:     clickAway
+        active: root.visible
+        key:    String(root)
+        inside: [menuHover, FocusService.openContextMenu]
+        onClickedAway: root.dismissed()
+    }
+
+    property bool _takeKeys: false
+
     Timer {
-        id:          focusDelay
-        interval:    50
-        onTriggered: FocusService.registerMenu(root)
+        id:          releaseKeys
+        interval:    150
+        onTriggered: root._takeKeys = false
     }
 
     onVisibleChanged: {
-        if (visible) {
-            focusDelay.start()
-        } else {
-            focusDelay.stop()
-            FocusService.unregisterMenu(root)
-        }
+        if (!visible) return
+        root._takeKeys = true
+        releaseKeys.restart()
+        keyScope.forceActiveFocus()
+    }
+
+    FocusScope {
+        id:    keyScope
+        focus: true
+        Keys.onEscapePressed: root.dismissed()
     }
 
     // --- VISUALS ---
@@ -91,9 +126,11 @@ PanelWindow {
 
         color:        Theme.base
         radius:       Theme.cornerRadius
-        border.color: Theme.overlay
+        border.color: ThemeState.border
         border.width: 1
         clip:         true // doesn't follow radius — round the true last row instead
+
+        HoverHandler { id: menuHover }
 
         Column {
             id:                  menuColumn

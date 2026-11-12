@@ -270,8 +270,8 @@ Item {
                 width:         toggleRow.implicitWidth + 16
                 height:        toggleRow.implicitHeight + 6
                 radius:        height / 2
-                color:         toggleArea.containsMouse ? Theme.surface1 : "transparent"
-                border.color:  Theme.overlay
+                color:         toggleArea.containsMouse ? ThemeState.hover : "transparent"
+                border.color:  ThemeState.border
                 border.width:  1
                 Behavior on color { ColorAnimation { duration: 100 } }
 
@@ -320,7 +320,7 @@ Item {
                 width:  2
                 height: parent.height
                 radius: 1
-                color:  Theme.overlay
+                color:  ThemeState.border
             }
 
             Column {

@@ -13,7 +13,7 @@ hypremoji.
   delegates; it handles `activated(index, shift)` and adds its own keys through `keyHook(event, nav)` (return true
   when handled). The UI state (open, query, tab, selection, search mode) lives here; the services hold only data.
 - `PickerWindow.qml`: the overlay window (layer namespace `layerName`, exclusive keyboard while `open`, fixed size with a
-  mask, 110 ms fade/scale, `FocusService` so clicking outside closes it) with the panel column and the preview card on
+  mask, 110 ms fade/scale, `ClickAway` so clicking outside closes it without swallowing that click) with the panel column and the preview card on
   the right (`previewVisible`, `previewTitle`, `previewInfo`, `previewBody`). Used by `Launcher.qml` too.
 - `PickerSearch.qml`: glyph, text field and tab chips (`emoji: true` draws a chip with Noto Color Emoji, `glyph: true`
   a one-character chip), plus optional set chips left of the tabs (`sets`, the emoji picker's emoji/glyphs/symbols).

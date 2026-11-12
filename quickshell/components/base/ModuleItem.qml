@@ -1,6 +1,7 @@
 // components/base/ModuleItem.qml
 import QtQuick
 import qs.core
+import qs.services.ui
 
 Item {
     id: root
@@ -16,7 +17,7 @@ Item {
     // --- RECEIVED PROPERTIES ---
     property string pos:          "single"
     property real   fullRadius:   Theme.cornerRadius
-    property color  hoverColor:   Theme.surface1
+    property color  hoverColor:   ThemeState.hover
 
     // --- API ---
     property bool isHidden: false
@@ -85,7 +86,20 @@ Item {
         onClicked: (mouse) => root.clicked(mouse.button)
         
         // Pass only the direction boolean to the signal
-        onWheel: (wheel) => root.wheeled(wheel.angleDelta.y > 0)
+        // One step per 120 units (a wheel notch), so touchpads and hi-res wheels add up instead of
+        // jumping a whole step per tiny event; sideways scrolling is ignored.
+        property int _wheelAccum: 0
+        onWheel: (wheel) => {
+            let dy = wheel.angleDelta.y
+            if (dy === 0) return
+            if ((dy > 0) !== (_wheelAccum > 0)) _wheelAccum = 0
+            _wheelAccum += dy
+            while (Math.abs(_wheelAccum) >= 120) {
+                let up = _wheelAccum > 0
+                _wheelAccum -= up ? 120 : -120
+                root.wheeled(up)
+            }
+        }
     }
 
     readonly property real mouseX: mouse.mouseX

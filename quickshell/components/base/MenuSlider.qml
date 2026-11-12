@@ -25,6 +25,24 @@ Item {
 
     function _clamp(v) { return Math.max(0, Math.min(1, v)) }
 
+    // Wheel steps build on the last value asked for, so fast notches aren't lost before the source echoes back.
+    property real _wheelTarget: -1
+    property int  _wheelAccum:  0
+    onValueChanged: _wheelTarget = -1
+
+    function _wheel(dy) {
+        if (dy === 0) return
+        if ((dy > 0) !== (root._wheelAccum > 0)) root._wheelAccum = 0
+        root._wheelAccum += dy
+        while (Math.abs(root._wheelAccum) >= 120) {
+            let up = root._wheelAccum > 0
+            root._wheelAccum -= up ? 120 : -120
+            let base = root._wheelTarget >= 0 ? root._wheelTarget : root.value
+            root._wheelTarget = root._clamp(base + (up ? root.step : -root.step))
+            root.moved(root._wheelTarget)
+        }
+    }
+
     // --- TRACK ---
     Rectangle {
         id:     track
@@ -32,7 +50,7 @@ Item {
         height: 4
         radius: 2
         anchors.verticalCenter: parent.verticalCenter
-        color:  Theme.overlay
+        color:  ThemeState.border
 
         Rectangle {
             width:  track.width * root.shown
@@ -84,6 +102,6 @@ Item {
 
         onPressed:         (mouse) => { root._dragValue = _at(mouse.x); root.moved(root._dragValue) }
         onPositionChanged: (mouse) => { if (pressed) { root._dragValue = _at(mouse.x); root.moved(root._dragValue) } }
-        onWheel:           (wheel) => root.moved(root._clamp(root.value + (wheel.angleDelta.y > 0 ? root.step : -root.step)))
+        onWheel:           (wheel) => root._wheel(wheel.angleDelta.y)
     }
 }

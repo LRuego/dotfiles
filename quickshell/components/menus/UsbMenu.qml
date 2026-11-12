@@ -27,7 +27,7 @@ Menu {
     Rectangle {
         width:  parent.width
         height: 1
-        color:  Theme.overlay
+        color:  ThemeState.border
     }
 
     // --- EMPTY STATE ---
@@ -83,7 +83,7 @@ Menu {
                         Layout.alignment: Qt.AlignVCenter
                         Text {
                             text: modelData.label || "USB Drive"
-                            color: Theme.text
+                            color: ThemeState.text
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSizeSmall
                             elide: Text.ElideRight
@@ -102,7 +102,7 @@ Menu {
                     Rectangle {
                         Layout.preferredWidth: 16
                         Layout.preferredHeight: 16
-                        color: ejectMouse.containsMouse ? Theme.surface1 : "transparent"
+                        color: ejectMouse.containsMouse ? ThemeState.hover : "transparent"
                         radius: 4
                         
                         IconLabel {
@@ -110,7 +110,7 @@ Menu {
                             icon: Assets.eject
                             iconSize: 12
                             colorize: true
-                            iconColor: Theme.text
+                            iconColor: ThemeState.text
                             opacity: UsbService.ejecting[modelData.name] ? 0.4 : 1
                         }
                         
@@ -132,7 +132,7 @@ Menu {
     Rectangle {
         width:   parent.width
         height:  1
-        color:   Theme.overlay
+        color:   ThemeState.border
         visible: UsbService.storageDevices.length > 0 && UsbService.peripherals.length > 0
     }
 
@@ -177,7 +177,7 @@ Menu {
                     Text {
                         Layout.fillWidth: true
                         text: modelData.name
-                        color: Theme.text
+                        color: ThemeState.text
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSizeSmall
                         elide: Text.ElideRight

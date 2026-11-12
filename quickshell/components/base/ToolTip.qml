@@ -2,6 +2,7 @@
 import QtQuick
 import Quickshell
 import qs.core
+import qs.services.ui
 
 PopupWindow {
     id: root
@@ -33,6 +34,9 @@ PopupWindow {
 
         margins.bottom: 6
     }
+
+    // Long text wraps instead of growing past this width
+    readonly property int maxTextWidth: 320
 
     implicitWidth:  Math.max(40, textItem.contentWidth + 16)
     implicitHeight: Math.max(20, textItem.contentHeight + 10)
@@ -66,14 +70,16 @@ PopupWindow {
         anchors.fill:  parent
         color:         Theme.base
         radius:        Theme.cornerRadius
-        border.color:  Theme.overlay
+        border.color:  ThemeState.border
         border.width:  1
 
         Text {
             id:                  textItem
             anchors.centerIn:    parent
+            width:               Math.min(implicitWidth, root.maxTextWidth)
+            wrapMode:            Text.Wrap
             text:                root.text
-            color:               Theme.text
+            color:               ThemeState.text
             font.family:         Theme.fontFamily
             font.pixelSize:      Theme.fontSizeTiny
             horizontalAlignment: Text.AlignHCenter

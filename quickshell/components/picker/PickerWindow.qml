@@ -3,6 +3,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import qs.core
+import qs.components.base
 import qs.services.ui
 
 // Overlay window shared by the launcher, clipboard and emoji pickers: centered panel a quarter down the focused
@@ -55,22 +56,19 @@ PanelWindow {
     color:   "transparent"
     visible: root.open
 
-    // --- FOCUS ---
-    Timer {
-        id:          focusDelay
-        interval:    50
-        onTriggered: FocusService.registerMenu(root)
+    // --- CLOSING ---
+    // No grab: a click outside closes the picker and still lands where it was aimed.
+    ClickAway {
+        active: root.visible
+        key:    String(root)
+        inside: [panelHover, previewHover]
+        onClickedAway: root.dismissed()
     }
 
     onVisibleChanged: {
-        if (visible) {
-            root.shown()
-            openAnim.restart()
-            focusDelay.start()
-        } else {
-            focusDelay.stop()
-            FocusService.unregisterMenu(root)
-        }
+        if (!visible) return
+        root.shown()
+        openAnim.restart()
     }
 
     // --- OPEN ANIMATION ---
@@ -83,6 +81,8 @@ PanelWindow {
     // --- PANEL ---
     Rectangle {
         id:     panel
+
+        HoverHandler { id: panelHover }
         x:      root.previewGap + root.previewWidth
         width:  root.panelWidth
         height: column.implicitHeight + 2
@@ -104,6 +104,8 @@ PanelWindow {
     // --- PREVIEW ---
     Rectangle {
         id:      preview
+
+        HoverHandler { id: previewHover }
         visible: root.previewVisible
         x:       panel.x + panel.width + root.previewGap
         width:   root.previewWidth

@@ -18,6 +18,17 @@ PopupWindow {
     // whole bounding box — for right-click menus that should open at the cursor.
     property real       anchorX:    -1
     property real       anchorY:    -1
+    readonly property bool hovered: panelHover.hovered
+
+    // DBus submenus open in place: entering one pushes its entry, the back row pops it. Every open level keeps its
+    // own QsMenuOpener, since closing a parent level invalidates its children (a second popup per submenu crashed).
+    property var _stack: []
+    readonly property var _currentOpener: [menuOpener, subOpener1, subOpener2, subOpener3][Math.min(_stack.length, 3)]
+
+    function enterSubmenu(entry) {
+        if (contextMenuRoot._stack.length < 3) contextMenuRoot._stack = contextMenuRoot._stack.concat([entry])
+    }
+    function leaveSubmenu()      { contextMenuRoot._stack = contextMenuRoot._stack.slice(0, -1) }
 
     signal dismissed()
     signal closedAll()
@@ -26,8 +37,17 @@ PopupWindow {
 
     // Opening this one closes whatever other ContextMenu was open, anywhere in the shell.
     onOpenChanged: {
-        if (open) FocusService.requestContextMenuOpen(contextMenuRoot)
-        else FocusService.clearContextMenu(contextMenuRoot)
+        if (!open) {
+            contextMenuRoot._stack = []
+            FocusService.clearContextMenu(contextMenuRoot)
+            return
+        }
+        // The press that closed it was on the button that opened it, whose click is now toggling it back open
+        if (clickAway.justClosed()) {
+            contextMenuRoot.open = false
+            return
+        }
+        FocusService.requestContextMenuOpen(contextMenuRoot)
     }
 
     // --- WINDOW CONFIG ---
@@ -51,20 +71,14 @@ PopupWindow {
     visible:        open && anchorItem !== null
     color:          "transparent"
 
-    // --- FOCUS ---
-    Timer {
-        id:          focusDelay
-        interval:    50
-        onTriggered: FocusService.registerMenu(contextMenuRoot)
-    }
-
-    onVisibleChanged: {
-        if (visible) {
-            focusDelay.start()
-        } else {
-            focusDelay.stop()
-            FocusService.unregisterMenu(contextMenuRoot)
-        }
+    // --- CLOSING ---
+    // No grab: a click outside closes it and still lands where it was aimed.
+    ClickAway {
+        id:     clickAway
+        active: contextMenuRoot.visible
+        key:    String(contextMenuRoot)
+        inside: [contextMenuRoot]
+        onClickedAway: contextMenuRoot.dismissed()
     }
 
     // Opens the DBus menu entries via QsMenuOpener
@@ -72,6 +86,9 @@ PopupWindow {
         id:   menuOpener
         menu: contextMenuRoot.open ? contextMenuRoot.menuHandle : null
     }
+    QsMenuOpener { id: subOpener1; menu: contextMenuRoot.open ? (contextMenuRoot._stack[0] ?? null) : null }
+    QsMenuOpener { id: subOpener2; menu: contextMenuRoot.open ? (contextMenuRoot._stack[1] ?? null) : null }
+    QsMenuOpener { id: subOpener3; menu: contextMenuRoot.open ? (contextMenuRoot._stack[2] ?? null) : null }
 
     // --- VISUALS ---
     Rectangle {
@@ -86,15 +103,45 @@ PopupWindow {
         border.color:      ThemeState.border
         border.width:      1
 
+        HoverHandler { id: panelHover }
+
         Column {
             id:              contextColumn
             anchors.fill:    parent
             anchors.margins: 5
             spacing:         0
 
+            // Back row while inside a DBus submenu, titled with the submenu's own name
+            MenuItem {
+                id:             backRow
+                visible:        contextMenuRoot._stack.length > 0
+                width:          contextColumn.width
+                implicitHeight: 22
+                contentSpacing: 4
+                radius:         5
+                hoverColor:     ThemeState.accent
+                onClicked: (button) => { if (button === Qt.LeftButton) contextMenuRoot.leaveSubmenu() }
+
+                Text {
+                    width:          14
+                    text:           "‹"
+                    color:          backRow.hovered ? Theme.base : Theme.subtext
+                    font.pixelSize: Theme.fontSizeLarge
+                    horizontalAlignment: Text.AlignHCenter
+                    anchors.verticalCenter: parent.verticalCenter
+                }
+                Text {
+                    text:           contextMenuRoot._stack.length > 0 ? contextMenuRoot._stack[contextMenuRoot._stack.length - 1].text : ""
+                    color:          backRow.hovered ? Theme.base : Theme.subtext
+                    font.family:    Theme.fontFamily
+                    font.pixelSize: Theme.fontSizeSmall
+                    anchors.verticalCenter: parent.verticalCenter
+                }
+            }
+
             // DBus menu entries
             Repeater {
-                model: contextMenuRoot.menuHandle ? menuOpener.children : []
+                model: contextMenuRoot.menuHandle ? contextMenuRoot._currentOpener.children : []
 
                 delegate: ContextMenuEntry {
                     required property var modelData
@@ -102,6 +149,7 @@ PopupWindow {
                     width:     contextColumn.width
                     entry:     modelData
                     menuWidth: menu.menuWidth
+                    onEnterSubmenu: menu.enterSubmenu(modelData)
                     onCloseAll: {
                         menu.open = false
                         menu.closedAll()
@@ -130,7 +178,7 @@ PopupWindow {
                                 anchors.centerIn: parent
                                 width:            parent.width - 20
                                 height:           1
-                                color:            Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.12)
+                                color:            Qt.rgba(ThemeState.text.r, ThemeState.text.g, ThemeState.text.b, 0.12)
                             }
                         }
                     }
@@ -143,21 +191,22 @@ PopupWindow {
                             implicitHeight: 22
                             contentSpacing: 4
                             radius:         5
+                            disabled:       modelData.enabled === false
                             onClicked: (button) => {
                                 if (button === Qt.LeftButton && modelData.action) {
                                     modelData.action()
                                     if (modelData.closeOnClick !== false) menu.open = false
                                 }
                             }
-                            // Entry color vocabulary: inactive->subtext, hovered->base on the accent pill, disabled-on-hover->urgent text.
+                            // Entry color vocabulary: inactive->subtext, hovered->base on the accent pill, destructive-on-hover->urgent text.
                             readonly property color entryColor: {
                                 if (modelData.enabled === false) return Theme.subtext
-                                if (modelData.disabled && staticEntryItem.hovered) return Theme.urgent
+                                if (modelData.destructive && staticEntryItem.hovered) return Theme.urgent
                                 if (staticEntryItem.hovered) return Theme.base
                                 return ThemeState.text
                             }
                             // Destructive entries keep a neutral pill so the red text stays readable.
-                            hoverColor: modelData.disabled ? Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.10) : ThemeState.accent
+                            hoverColor: modelData.destructive ? Qt.rgba(ThemeState.text.r, ThemeState.text.g, ThemeState.text.b, 0.10) : ThemeState.accent
 
                             // macOS-style checkmark gutter, always reserved so labels line up.
                             Text {

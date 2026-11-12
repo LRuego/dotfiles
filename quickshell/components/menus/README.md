@@ -46,7 +46,9 @@ ModuleItem {
 }
 ```
 
-`Menu` registers with `FocusService` and closes automatically on click-outside. `onDismissed: root.open = false` is the default behavior — no need to add it manually.
+`Menu` closes on a click outside it (`ClickAway`, no pointer grab, so the rest of the desktop stays hoverable and the click still lands), on Esc right after opening, or when another menu opens; hovering away never closes it. `onDismissed: root.open = false` is the default behavior — no need to add it manually. Bar modules wrap each menu in a `MenuSlot`, which builds it on first open; read and toggle `slot.open` like the menu's own, and reach the menu itself through `slot.item`.
+
+Static `ContextMenu` entries take `destructive: true` for red-on-hover actions (e.g. Forget Device) and `enabled: false` for greyed rows that can't be clicked.
 
 ## Features
 

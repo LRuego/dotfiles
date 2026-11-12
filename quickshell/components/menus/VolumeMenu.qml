@@ -72,7 +72,7 @@ Menu {
     Rectangle {
         width:  parent.width
         height: 1
-        color:  Theme.overlay
+        color:  ThemeState.border
     }
 
     // --- TABS ---
@@ -143,7 +143,7 @@ Menu {
     Rectangle {
         width:  parent.width
         height: 1
-        color:  Theme.overlay
+        color:  ThemeState.border
     }
 
     // --- ROWS ---
@@ -214,7 +214,7 @@ Menu {
                         MarqueeText {
                             width:          parent.width
                             text:           AudioService.nodeTitle(row.node)
-                            color:          row.active ? ThemeState.accent : Theme.text
+                            color:          row.active ? ThemeState.accent : ThemeState.text
                             font.family:    Theme.fontFamily
                             font.pixelSize: Theme.fontSizeSmall
                         }
@@ -269,7 +269,7 @@ Menu {
     Rectangle {
         width:  parent.width
         height: 1
-        color:  Theme.overlay
+        color:  ThemeState.border
     }
 
     // --- FOOTER ---

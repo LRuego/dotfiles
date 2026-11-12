@@ -52,7 +52,7 @@ pacman -Sl    ┘                 → aurUpdates    ├─→ UpdatesSection →
 - **Relative timestamps** — history cards show human-readable relative times (e.g. "5m ago", "2h ago")
 - Image preview with "Image deleted" fallback if the file no longer exists
 - Frosted glass background via Hyprland `layerrule` blur
-- Click-outside to close via `FocusService` / `HyprlandFocusGrab`
+- Click-outside to close via `ClickAway` (no pointer grab: the click still lands where it was aimed)
 - Popups are instantly dismissed when the center opens
 
 ### Updates Section

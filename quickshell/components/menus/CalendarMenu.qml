@@ -175,7 +175,7 @@ Menu {
     Rectangle {
         width:  parent.width
         height: 1
-        color:  Theme.overlay
+        color:  ThemeState.border
     }
 
     // --- DAY GRID WRAPPER ---

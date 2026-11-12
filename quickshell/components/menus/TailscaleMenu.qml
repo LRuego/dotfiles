@@ -32,7 +32,7 @@ Menu {
     Rectangle {
         width:   parent.width
         height:  1
-        color:   Theme.overlay
+        color:   ThemeState.border
         visible: TailscaleService.connected
     }
 
@@ -90,7 +90,7 @@ Menu {
                     iconSize:  20
                     iconWidth: 20
                     colorize:  true
-                    iconColor: modelData.online ? Theme.success : Theme.overlay
+                    iconColor: modelData.online ? Theme.success : ThemeState.border
                     Layout.alignment: Qt.AlignVCenter
                 }
 
@@ -115,7 +115,7 @@ Menu {
                             width:                  exitLabel.implicitWidth + 6
                             height:                 exitLabel.implicitHeight + 2
                             radius:                 height / 2
-                            color:                  modelData.isActiveExitNode ? ThemeState.accent : Theme.overlay
+                            color:                  modelData.isActiveExitNode ? ThemeState.accent : ThemeState.border
                             anchors.verticalCenter: parent.verticalCenter
 
                             Text {
@@ -152,7 +152,7 @@ Menu {
                             anchors.horizontalCenter:  parent.horizontalCenter
                             anchors.verticalCenter:    parent.verticalCenter
                             text:           "•"
-                            color:          Theme.overlay
+                            color:          ThemeState.border
                             font.family:    Theme.fontFamily
                             font.pixelSize: Theme.fontSizeTiny
                         }
@@ -180,7 +180,7 @@ Menu {
     Rectangle {
         width:  parent.width
         height: 1
-        color:  Theme.overlay
+        color:  ThemeState.border
     }
 
     // --- FOOTER ---

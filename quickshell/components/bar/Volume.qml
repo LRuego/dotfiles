@@ -83,12 +83,15 @@ Module {
 
     // Toggles the mixer; opening from the mic starts on the Input tab.
     function openMenu(tab) {
-        if (!volumeMenu.open) volumeMenu.tab = tab
-        volumeMenu.open = !volumeMenu.open
+        let opening = !volumeMenu.open
+        volumeMenu.open = opening
+        if (opening && volumeMenu.item) volumeMenu.item.tab = tab
     }
 
-    VolumeMenu {
-        id:         volumeMenu
-        anchorItem: volItem
+    MenuSlot {
+        id: volumeMenu
+        VolumeMenu {
+            anchorItem: volItem
+        }
     }
 }

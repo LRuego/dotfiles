@@ -48,6 +48,11 @@ Item {
     property int _internalId:  0
 
     onCenterVisibleChanged: {
+        // The press that closed the center was on its bar button, whose click is now toggling it back open
+        if (centerVisible && FocusService.justClickedAway("notification-center")) {
+            centerVisible = false;
+            return;
+        }
         if (centerVisible) {
             unreadCount = 0;
             for (let key in root._popupTimers) root._stopPopupTimer(key);

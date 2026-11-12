@@ -51,8 +51,10 @@ Module {
         }
     }
 
-    TheTowerMenu {
-        id:         towerMenu
-        anchorItem: towerModule
+    MenuSlot {
+        id: towerMenu
+        TheTowerMenu {
+            anchorItem: towerModule
+        }
     }
 }

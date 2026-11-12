@@ -32,6 +32,49 @@ Item {
         "KEY_LEFTMETA":  "superCount", "KEY_RIGHTMETA":  "superCount"
     })
 
+    // --- POINTER CLICKS ---
+    // Fires on any mouse button press anywhere, while at least one caller wants it (see watchPointer).
+    signal pointerPressed()
+    property int  _pointerUsers:    0
+    property var  _pointerWatchers: []
+
+    // Ref-counted: mice are only watched while something (an open click-through menu) needs clicks.
+    function watchPointer(on) {
+        root._pointerUsers = Math.max(0, root._pointerUsers + (on ? 1 : -1))
+        if (root._pointerUsers > 0 && root._pointerWatchers.length === 0 && !pointerDiscover.running) {
+            pointerDiscover.running = true
+        } else if (root._pointerUsers === 0) {
+            for (let w of root._pointerWatchers) w.destroy()
+            root._pointerWatchers = []
+        }
+    }
+
+    Process {
+        id: pointerDiscover
+        command: ["bash", "-c", "for dev in /sys/class/input/event*; do udevadm info -q property -p $dev 2>/dev/null | grep -q 'ID_INPUT_MOUSE=1' && echo /dev/input/${dev##*/}; done"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                if (root._pointerUsers === 0) return
+                root._pointerWatchers = text.split("\n").filter(p => p !== "")
+                    .map(p => pointerWatcher.createObject(root, { devicePath: p }))
+            }
+        }
+    }
+
+    // Only button presses get through grep, so pointer motion never reaches QML. evtest is the process itself (exec), so
+    // when it's killed grep sees EOF and exits too; a plain pipeline would leave both behind.
+    Component {
+        id: pointerWatcher
+        Process {
+            property string devicePath: ""
+            running: true
+            command: ["bash", "-c", 'exec stdbuf -oL evtest "$1" 2>/dev/null > >(grep --line-buffered -E "BTN_(LEFT|RIGHT|MIDDLE)\\), value 1")', "bash", devicePath]
+            stdout: SplitParser {
+                onRead: line => root.pointerPressed()
+            }
+        }
+    }
+
     // --- INTERNAL STATE ---
     property var holdTimers:  ({})
     property var keyHandlers: ({})

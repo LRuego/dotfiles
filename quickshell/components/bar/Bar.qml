@@ -8,9 +8,7 @@ PanelWindow {
     id: root
 
     // --- SCALE PROPERTIES ---
-    // These are the single source of truth for all bar module sizing.
-    // Modules do not define their own textSize/textFont defaults —
-    // they receive these explicitly from here.
+    // Bar passes these to its modules; modules keep Theme defaults of their own so they also work on their own.
     property int    iconSize: Theme.iconSize
     property int    textSize: Theme.fontSizeSmall
     property string textFont: Theme.fontFamily
@@ -66,7 +64,7 @@ PanelWindow {
             }
             spacing: 10
 
-            Tray            { iconSize: 14 } // Hardcode Tray Size depending on root.iconSize
+            Tray            { iconSize: 14 } // tray icons are app-supplied and read best a little smaller than the bar's
             TheTower        { iconSize: root.iconSize; textSize: root.textSize; textFont: root.textFont }
             SystemResources { iconSize: root.iconSize; textSize: root.textSize; textFont: root.textFont }
             Volume          { iconSize: root.iconSize; textSize: root.textSize; textFont: root.textFont }

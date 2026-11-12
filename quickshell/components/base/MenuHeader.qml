@@ -1,5 +1,6 @@
 // components/base/MenuHeader.qml
 import QtQuick
+import Quickshell
 import qs.core
 import qs.services.ui
 
@@ -63,9 +64,11 @@ Item {
                 colorize:   root.colorize
                 iconColor:  root.iconColor
 
+                // Only while its menu is on screen; ends at full opacity rather than mid-pulse.
                 SequentialAnimation on opacity {
-                    running: root.pulsing
+                    running: root.pulsing && (headerIcon.QsWindow.window?.visible ?? false)
                     loops:   Animation.Infinite
+                    onStopped: headerIcon.opacity = 1
                     NumberAnimation { from: 1.0; to: 0.4; duration: 800; easing.type: Easing.InOutQuad }
                     NumberAnimation { from: 0.4; to: 1.0; duration: 800; easing.type: Easing.InOutQuad }
                 }
