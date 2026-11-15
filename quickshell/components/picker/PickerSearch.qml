@@ -2,6 +2,7 @@
 import QtQuick
 import qs.core
 import qs.services.ui
+import qs.components.base
 
 // Search row: glyph, text field (always focused) and tab chips on the right.
 Item {
@@ -11,13 +12,15 @@ Item {
     property string glyph:       "󰍉"
     property string placeholder: ""
     property string query:       "" // mirrored into the field when changed from outside
-    property var    tabs:        [] // { key, label, emoji: draw label with the emoji font, glyph: a one-character label }
+    property var    tabs:        [] // { key, label, emoji: draw label with the emoji font, glyph: a one-character label,
+                                    //   icon: an SVG drawn instead of the label, tip: named in a tooltip on hover }
     property string currentTab:  ""
     property var    sets:        [] // { key, label }: drawn left of the tabs with a divider (the emoji picker's sets)
     property string currentSet:  ""
     property int    textSize:    Theme.fontSizeLarge
     // False: the field ignores typing (keys still reach keyPressed) and the glyph dims; the pickers' navigation mode.
     property bool   active:      true
+    property bool   password:    false // masks what's typed (the launcher's sudo step)
 
     readonly property alias input: field
 
@@ -58,6 +61,9 @@ Item {
         font.family:    Theme.fontFamily
         font.pixelSize: root.textSize
         readOnly:       !root.active
+        echoMode:       root.password ? TextInput.Password : TextInput.Normal
+        passwordCharacter: "●"
+        font.letterSpacing: root.password ? 3 : 0 // the circles would touch otherwise
 
         onTextChanged:  if (root.query !== text) root.edited(text)
         Keys.onPressed: (event) => root.keyPressed(event)
@@ -93,12 +99,13 @@ Item {
                 id: setChip
                 required property var modelData
                 readonly property bool current: modelData.key === root.currentSet
-                width:  24
+                width:  setChip.modelData.label.length > 2 ? setText.implicitWidth + 16 : 24 // a word gets a pill, a glyph a circle
                 height: 24
                 radius: 12
                 color:  current ? ThemeState.hover : "transparent"
 
                 Text {
+                    id:               setText
                     anchors.centerIn: parent
                     text:             setChip.modelData.label
                     color:            setChip.current ? Theme.secondary : Theme.subtext
@@ -137,16 +144,28 @@ Item {
                 id: chip
                 required property var modelData
                 readonly property bool current: modelData.key === root.currentTab
-                readonly property bool icon: modelData.emoji === true || modelData.glyph === true
-                width:  Math.max(chipText.implicitWidth + (icon ? 10 : 16), icon ? 24 : 0)
+                readonly property bool svg:  !!modelData.icon
+                readonly property bool icon: modelData.emoji === true || modelData.glyph === true || svg
+                width:  chip.svg ? 28 : Math.max(chipText.implicitWidth + (icon ? 10 : 16), icon ? 24 : 0)
                 height: icon ? 24 : 20
                 radius: height / 2
                 color:  current ? ThemeState.hover : "transparent"
 
+                IconLabel {
+                    visible:          chip.svg
+                    anchors.centerIn: parent
+                    icon:             chip.modelData.icon ?? ""
+                    iconSize:         14
+                    colorize:         true
+                    iconColor:        chip.current ? ThemeState.accent : Theme.subtext
+                    opacity:          chip.current ? 1 : 0.6
+                }
+
                 Text {
                     id:               chipText
+                    visible:          !chip.svg
                     anchors.centerIn: parent
-                    text:             chip.modelData.label
+                    text:             chip.svg ? "" : chip.modelData.label
                     color:            chip.current ? ThemeState.accent : Theme.subtext
                     opacity:          chip.current ? 1 : 0.6
                     font.family:      chip.modelData.emoji ? "Noto Color Emoji" : Theme.fontFamily
@@ -155,7 +174,10 @@ Item {
 
                 MouseArea {
                     anchors.fill: parent
+                    hoverEnabled: !!chip.modelData.tip
                     cursorShape:  Qt.PointingHandCursor
+                    onEntered:    globalTooltip.show(chip, chip.modelData.tip)
+                    onExited:     globalTooltip.hide(chip)
                     onClicked:    root.tabClicked(chip.modelData.key)
                 }
             }

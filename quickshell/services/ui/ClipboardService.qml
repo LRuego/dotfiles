@@ -3,6 +3,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.services.system
 
 // Clipboard data for the SUPER+V picker: cliphist history split into text and images, thumbnails, pins, the
 // selected entry's preview, and the commands that copy or delete an entry.
@@ -219,6 +220,7 @@ Item {
 
     function _runPreview() {
         let item = root._wanted
+        if (!item || item.image || item.key) previewProc.cancel() // its text would hide this entry's preview
         if (!item) {
             root._previewFor = ""
             return
@@ -235,30 +237,18 @@ Item {
             root._previewFor = item.key
             return
         }
-        if (previewProc.running) return // its exit handler starts the next run
-        previewProc.itemId  = item.id
-        previewProc.running = true
+        previewProc.request(item.id)
     }
 
-    Process {
-        id: previewProc
-        property string itemId: ""
-        command: ["sh", "-c", 'cliphist decode "$1" | head -c 20001', "sh", itemId]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                // A pinned or image row may have been selected meanwhile; this text would hide its preview.
-                let w = root._wanted
-                if (!w || w.image || w.key || w.id !== previewProc.itemId) return
-                let cut  = text.length > 20000
-                let body = cut ? text.slice(0, 20000) : text
-                root.previewText = body.split("\n").slice(0, 40).join("\n")
-                root.previewInfo = root._countInfo(body, cut)
-                root._previewFor = previewProc.itemId
-            }
-        }
-        onRunningChanged: {
-            let w = root._wanted
-            if (!running && w && !w.image && !w.key && w.id !== previewProc.itemId) Qt.callLater(root._runPreview)
+    LatestProcess {
+        id:      previewProc
+        command: id => ["sh", "-c", 'cliphist decode "$1" | head -c 20001', "sh", id]
+        onAnswered: (id, text) => {
+            let cut  = text.length > 20000
+            let body = cut ? text.slice(0, 20000) : text
+            root.previewText = body.split("\n").slice(0, 40).join("\n")
+            root.previewInfo = root._countInfo(body, cut)
+            root._previewFor = id
         }
     }
 

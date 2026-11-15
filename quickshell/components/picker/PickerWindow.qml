@@ -18,6 +18,7 @@ PanelWindow {
 
     // Height the panel can grow to; the surface keeps this size so it never resizes.
     property int panelWidth:     640
+    property int panelMaxWidth:  root.panelWidth // the surface's width; a narrower panel is centered in it
     property int panelMaxHeight: 400
     property int previewWidth:   360
     property int previewGap:     10
@@ -46,7 +47,7 @@ PanelWindow {
     margins.top: Math.round((root.screen?.height ?? 1080) * 0.25)
 
     // Room for the preview on both sides keeps the panel centered; the mask passes clicks through the rest.
-    implicitWidth:  root.panelWidth + 2 * (root.previewGap + root.previewWidth)
+    implicitWidth:  root.panelMaxWidth + 2 * (root.previewGap + root.previewWidth)
     implicitHeight: root.panelMaxHeight
     mask: Region {
         item: panel
@@ -82,7 +83,7 @@ PanelWindow {
         id:     panel
 
         HoverHandler { id: panelHover }
-        x:      root.previewGap + root.previewWidth
+        x:      root.previewGap + root.previewWidth + Math.round((root.panelMaxWidth - root.panelWidth) / 2)
         width:  root.panelWidth
         height: column.implicitHeight + 2
         transformOrigin: Item.Top

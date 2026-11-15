@@ -5,15 +5,18 @@ Spotlight-style launcher on `SUPER+SPACE`, replacing `rofi -show drun`. Opens ce
 ## Architecture
 
 ### Files
-- `Launcher.qml` — the window (overlay layer, namespace `quickshell-launcher`), search field, result list, footer hints and key handling. Created once in `shell.qml` and only shown/hidden, so opening never builds QML. The window, search row, footer and preview card come from `components/picker/` (`PickerWindow`, `PickerSearch`, `PickerFooter`), shared with the clipboard and emoji pickers (which are built on `Picker.qml`).
-- `LauncherRow.qml` — one result row: icon (theme icon or Nerd Font glyph), title, dimmed subtitle, pin mark, running dot.
-- `services/ui/LauncherService.qml` — open state, tab, query, providers, merged `rows`, selection and activation. Holds the `GlobalShortcut` and the `launcher` IPC target.
-- `services/system/AppIndexService.qml` — the app list from `DesktopEntries`, fzf search, ranking, frecency and pins, run-mode command history, running-window lookup.
+- `Launcher.qml`: built on `components/picker/Picker.qml` like the clipboard and emoji pickers (overlay layer, namespace `quickshell-launcher`). It owns the UI state (tab, query, mode, selection, the actions sub-modes, Enter before results), the keys Picker leaves to it (`keyHook`), activation, the preview card, the `GlobalShortcut` and the `launcher` IPC target. Created once in `shell.qml` and only shown/hidden, so opening never builds QML.
+- `LauncherRows.qml`: the apps, run and files tabs' rows (wording, glyphs) and footer hints, built from the launcher's state and the providers' answers. Rows are drawn by `components/picker/PickerRow.qml`.
+- `LauncherPackages.qml`: the packages tab (see Packages tab): its table, filters, sort, marks, the job steps and their keys. With `PackageFilters`, `PackageTableHeader`, `PackageTableRow` (`table.js` lines their columns up), `LauncherConfirmRow` (the two-button questions), `UpdateDiffView` (AUR review) and `UpdateLogView` (a job's live log).
+- `services/ui/launcher/`: one data provider per job, each with its own process, returning plain records (no rows, no wording): `CalcProvider` (qalc), `FileSearchProvider` (fd | fzf, which recent files are gone), `FilePreviewProvider` (type, info, text, thumbnails), `FileActionsProvider` (gio mime handlers and the actions), `RunProvider` (the `whence` zsh, path completion, running), `HiddenAppsProvider` (`NoDisplay` entries, hide/unhide).
+- `services/system/AppIndexService.qml`: the app list from `DesktopEntries`, fzf search, ranking, frecency and pins, run-mode command history, recent files, calc history, bang edits, running-window lookup.
+- `services/system/UpdateService.qml`, `AurReviewService.qml`, `aurRules.js`: pending updates, the package index and searches, the detached jobs, the AUR review (see Packages tab).
+- `services/system/LatestProcess.qml` ("latest request wins": one run at a time, stale output dropped, the newest rerun) and `Frecency.qml` (the shared score), also used by the clipboard and emoji pickers.
 
 ### Opening
 Hyprland binds `SUPER+SPACE` to `hl.dsp.global("quickshell:launcher")`, which fires the `GlobalShortcut` directly (no process start). IPC also works:
 ```
-qs ipc call launcher toggle | open | close
+qs ipc call launcher toggle | open | close | packages
 qs ipc call launcher search "!aw hyprland"   # opens with the query filled in
 ```
 `hypr/hyprland.lua` has a layer rule for the namespace: blur, `ignore_alpha`, and `no_anim` because QML runs its own 110 ms fade/scale.
@@ -24,7 +27,7 @@ qs ipc call launcher search "!aw hyprland"   # opens with the query filled in
 - **Empty query:** pins, then the most-used apps (8 max). With no history it shows a hint row.
 
 ### Tabs
-`Ctrl+Tab` / `Ctrl+Shift+Tab` cycle **apps → run → files**, `Alt+1/2/3` jump to one (or click a tab at the top right). The query stays, so the same text searches the next tab. Opening always starts on apps.
+`Ctrl+Tab` / `Ctrl+Shift+Tab` cycle **apps → run → files → packages**, `Alt+1…4` jump to one (or click a tab at the top right). The tabs are SVG icons (`core/Assets.qml`, named on hover); on apps the icon shows what the query turned into (calculator, globe for a web bang, eye-slash for `!hidden`, `!` for `!bangs`). The query stays, so the same text searches the next tab. Opening always starts on apps.
 
 | Tab | Query | Provider |
 |---|---|---|
@@ -62,7 +65,7 @@ Hidden folders and symlinks are skipped on purpose: `~/.local`, `~/.cache` and `
 | `Ctrl+Tab` / `Ctrl+Shift+Tab` | next / previous tab |
 | `Enter` | focus the app's window if it has one, else launch; copy a calc result; open a URL or file; run a command. Pressed before the results for the current text arrive (apps, calc, files), it waits for them and acts on the top row; typing more cancels it. |
 | `Shift+Enter` | new instance (apps); run in a terminal (run tab); `Ctrl+Enter` opens a file's folder with the folder default (`xdg-open`, which is yazi) |
-| `Alt+1/2/3` | apps / run / files tab |
+| `Alt+1…4` | apps / run / files / packages tab |
 | `Ctrl+1…9` | activate that row |
 | `Tab` / `Shift+Tab` | show / leave the app's desktop actions ("New Window", …); `Tab` completes on the run tab |
 | `Ctrl+S` | pin / unpin |
@@ -72,6 +75,77 @@ Hidden folders and symlinks are skipped on purpose: `~/.local`, `~/.cache` and `
 | `Esc` | back from actions, else close; clicking outside also closes |
 
 Hovering selects a row only when the mouse actually moves, so rows don't change under a still cursor while typing.
+
+## Packages tab
+Pending updates, package search, installs and removes, all inside the launcher: a separate terminal or polkit window
+can't get the keyboard while the launcher holds it. The panel widens to 820 px for it (the window keeps that width on
+every tab, so it never resizes). The notification center's updates row and the job notification open it
+(`UpdateService.requestOpen()`).
+
+**Navigation**, like the clipboard and emoji pickers: it opens with letters as commands; `Tab` searches and back.
+
+| Key (navigating) | While searching | Action |
+|---|---|---|
+| `j` `k`, `g` `G` | `↓` `↑`, `Ctrl+J/K` | move, first / last |
+| `Space` | `Ctrl+Space` | mark (and move on) |
+| `Enter` | `Enter` | install the marked packages, else the selected one; on the update row, update |
+| `d` | `Ctrl+H` | remove (marked or selected, installed only) |
+| `s` | `Ctrl+S` | sort: repo / name / size (pending), relevance / name / repo / updated / votes (search) |
+| `[` `]` | `Ctrl+Shift+F` `Ctrl+F` | filter |
+| `r` | `Ctrl+R` | check for updates again |
+| `H` `L` | `Ctrl+Tab` | other launcher tab |
+| `Esc` | `Esc` (leaves search) | clear marks, else close |
+
+**Table.** The filter row (`all · official · aur · installed`, sort shown on the right) sits over the column header.
+- No query: pending updates (`checkupdates`, `paru -Qua`; the lists and the time are kept in
+  `~/.local/state/quickshell/updates-checked`, so a reload shows them without checking again within the hour), with
+  old → new, repo (`core` red: boot-critical) and the new version's download size (expac over checkupdates' own fresh
+  databases). The top row updates what the filter shows: all (`paru -Syu`), official (`paru -Syu --repo`, still a
+  full repo upgrade), AUR (`paru -Sua`).
+- `installed` with no query: what you installed on purpose (`pacman -Qe`), the place to remove things from.
+- Typing: repos are searched in memory over an expac index of every sync package (~0.2 s to build, reloaded when the
+  tab opens if older than 10 min and after every job), so it filters per key and offline; the AUR through its search
+  API (first word, the rest filtered here, 300 ms after the last key). Exact name, name prefix, name, description;
+  official before AUR, AUR by popularity. Columns: version (installed → available when different), repo, votes or ✓
+  for installed, last update. Out-of-date AUR packages are red. 300 rows at most; the footer counts all.
+- The selected package's details (`pacman -Si`, `paru -Sai`) show in the preview card.
+- Busy states cycle dots like the Bluetooth scan: "checking...", "searching AUR...", a starting job.
+
+**A job** (update, install, remove) goes: confirm (two buttons; `Enter`/`Esc`) → AUR review if it builds AUR packages
+→ the sudo password, typed in the launcher's field (masked, ●) → the live log.
+- The job runs `scripts/update_job.sh` in its own user unit (`systemd-run --user`, `qs-update-<time>`), outside
+  Quickshell's process tree, so a reload or crash can't kill pacman mid-transaction; Quickshell follows the log
+  (`tail -F`) and reattaches after a reload (`$XDG_RUNTIME_DIR/quickshell/update/job.json`). A unit that vanishes
+  without its exit line is reported as stopped.
+- The password goes through a FIFO in that 0700 folder (0600, deleted once read), is held in an unexported shell
+  variable, checked with `sudo -S -k -v` (a wrong one asks again: 3 misses lock sudo for a while), then piped into
+  paru's first sudo (`--sudoflags -S`, `--sudoloop`); sudo's timestamp covers the rest. It never reaches argv, the
+  environment or the log. paru runs with `--noconfirm`; nothing is ever handed to a terminal.
+- The log: progress from `(n/m)` and `==> Making package` lines, errors red, warnings yellow, following the end
+  unless scrolled. Saved in full to `~/.local/state/quickshell/updates/<time>.log`. `Esc` hides the launcher and the
+  job keeps going; a notification reports the result (click: back to the tab). `Enter` dismisses a finished job.
+- While the job waits on you (review, password), `Esc`, a click outside or `SUPER+SPACE` asks "The update is waiting
+  for you" (Leave cancels it, Stay goes back).
+
+**AUR review.** For each AUR package the job builds, the asked-for ones and the AUR dependencies paru would build with
+them, `scripts/aur_review.sh` fetches paru's clone
+(`~/.cache/paru/clone/<pkgbase>`, cloned the first time as paru would) and diffs every file but `.SRCINFO` from the
+commit you last approved (`~/.local/state/quickshell/aur-reviewed.json`), else from the clone's HEAD (your last build),
+to the new HEAD; a first install shows every file in full. The diff is in the preview card. `Enter` approves (the
+commit and maintainer are kept), `x` / `Ctrl+H` skips (an update `--ignore`s it, an install leaves it out); the job then
+runs with `--skipreview`.
+- Dependencies come from `scripts/aur_deps.sh`: every depends/makedepends/checkdepends that isn't installed
+  (`pacman -T`, provides count) or in the official repos, resolved on the AUR by name, else by the first package that
+  provides it (what `paru --noconfirm` picks), and followed down. They're listed after the asked-for packages as
+  "dependency of …". Skipping one skips the packages it's built for, and a dependency left with nothing to build
+  for is skipped too. If the AUR can't be asked, each package gets a "couldn't check its AUR dependencies" badge.
+- Badges from the AUR API: new (under 30 days), orphaned, maintainer changed since your approval, under 10 votes,
+  flagged out of date.
+- Flagged lines (yellow, with the reason under them) come from `services/system/aurRules.js`: regex rules over the
+  added lines (plain http, raw IPs, paste/file hosts, `curl | sh`, `base64 -d`, `eval`, hex escapes, inline
+  scripts, `sudo`, sockets, setuid, `systemctl`/`crontab`, home folders, writes outside `$pkgdir`, a checksum replaced
+  by `SKIP`, a new download host) and a note on any new or changed `.install`. They catch the obvious; anything
+  obfuscated gets past them, so they never block.
 
 ## Hiding apps
 There's no hide list in the launcher. `DesktopEntries` already skips entries with `NoDisplay=true` or
@@ -94,4 +168,4 @@ dotfiles (see `SYMLINKS.md`), so a fresh install needs the command rerun.
 ## Notes
 - Focusing a window waits 80 ms after the launcher hides: Hyprland gives focus back to the previous window when an exclusive-keyboard layer closes, which undid a focus sent while it was still open.
 - Qt's JS engine has no `Array.prototype.flatMap`, and QML list properties (`list<string>`, `var` lists from `UserConfig`) aren't plain arrays: wrap them in `Array.from` before `concat`/`map`.
-- `mode` is a binding on `tab` and `query`; `_refresh()` (their change handlers) calls `_modeFor()` itself because the binding may not have updated yet when the handler runs.
+- `mode` is a binding on `tab` and `query`; `_refresh()` (their change handlers) calls `_modeFor()` itself because the binding may not have updated yet when the handler runs. Same trap in `LauncherPackages.onStepChanged`, which reads `step` rather than `password`.

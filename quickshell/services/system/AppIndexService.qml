@@ -33,43 +33,22 @@ Item {
     // Emits (query, rankedApps). Only the newest query is run; a stale result is never emitted.
     signal searched(string query, var results)
 
-    property string _wanted: ""
-
     function search(query) {
-        root._wanted = query
-        if (!fzf.running) root._runFzf()
+        fzf.request(query)
     }
 
-    function _runFzf() {
-        fzf.query   = root._wanted
-        fzf.running = true
-    }
+    // fzf answers with line numbers into what it was given, so the app list it saw is kept for ranking: a
+    // desktop-entry rescan mid-search would otherwise map them to the wrong apps.
+    property var _snapshot: []
 
-    Process {
-        id: fzf
-        property string query: ""
-        // fzf answers with line numbers into what it was given, so the app list it saw is kept for ranking:
-        // a desktop-entry rescan mid-search would otherwise map them to the wrong apps.
-        property var snapshot: []
-        stdinEnabled: true
-        command: ["fzf", "--filter", query, "--delimiter", "\t", "--nth", "2,3", "--tiebreak", "begin,length"]
-        onStarted: {
-            snapshot = root.apps
-            write(root.candidates)
-            stdinEnabled = false // closes stdin so fzf starts matching
-        }
-        onRunningChanged: {
-            if (running) return
-            stdinEnabled = true
-            // Deferred so this run's output is handled before the query changes.
-            Qt.callLater(() => { if (!fzf.running && fzf.query !== root._wanted) root._runFzf() })
-        }
-        stdout: StdioCollector {
-            onStreamFinished: {
-                if (fzf.query !== root._wanted) return
-                let indexes = text.split("\n").filter(l => l !== "").map(l => parseInt(l))
-                root.searched(fzf.query, root._rank(fzf.query, indexes, fzf.snapshot))
-            }
+    LatestProcess {
+        id:      fzf
+        command: q => ["fzf", "--filter", q, "--delimiter", "\t", "--nth", "2,3", "--tiebreak", "begin,length"]
+        stdin:   q => root.candidates
+        onStarting: root._snapshot = root.apps
+        onAnswered: (q, text) => {
+            let indexes = text.split("\n").filter(l => l !== "").map(l => parseInt(l))
+            root.searched(q, root._rank(q, indexes, root._snapshot))
         }
     }
 
@@ -108,12 +87,8 @@ Item {
     property var usage: ({}) // app id -> last launch timestamps (ms)
     property var pins:  []   // app ids, in pin order
 
-    readonly property real _halfLifeMs: 7 * 24 * 3600 * 1000
-
     function _score(id, now) {
-        let times = root.usage[id]
-        if (!times) return 0
-        return times.reduce((sum, t) => sum + Math.pow(0.5, (now - t) / root._halfLifeMs), 0)
+        return Frecency.score(root.usage[id], now)
     }
 
     function recordLaunch(id) {
@@ -161,7 +136,7 @@ Item {
     property var commands: ({}) // command -> { times: [ms...], term: ran in a terminal }
 
     function _cmdScore(c, now) {
-        return c.times.reduce((sum, t) => sum + Math.pow(0.5, (now - t) / root._halfLifeMs), 0)
+        return Frecency.score(c.times, now)
     }
 
     function recordCommand(cmd, term) {

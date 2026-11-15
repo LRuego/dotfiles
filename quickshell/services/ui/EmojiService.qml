@@ -3,6 +3,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.services.system
 
 // Data for the SUPER+. picker: the emoji, Nerd Font glyph and symbol tables, search, recents and skin tones.
 Item {
@@ -141,12 +142,8 @@ Item {
     property var usage: ({})
     property var tones: ({})
 
-    readonly property real _halfLifeMs: 7 * 24 * 3600 * 1000
-
     function _score(e, now) {
-        let times = root.usage[e.char]
-        if (!times) return 0
-        return times.reduce((sum, t) => sum + Math.pow(0.5, (now - t) / root._halfLifeMs), 0)
+        return Frecency.score(root.usage[e.char], now)
     }
 
     function record(e) {

@@ -1,7 +1,7 @@
 # Quickshell pickers
 
-The clipboard (`SUPER+V`) and emoji (`SUPER+.`) pickers, plus the window chrome they share with the launcher
-(`components/launcher/`). Same look and keys as the launcher: centered a quarter down the focused monitor, the search
+The clipboard (`SUPER+V`) and emoji (`SUPER+.`) pickers, plus `Picker.qml`, the base they and the launcher
+(`components/launcher/`) are built on. Same look and keys as the launcher: centered a quarter down the focused monitor, the search
 field always has focus, tab chips at the top right, key hints in the footer. They replace the rofi clipboard binds and
 hypremoji.
 
@@ -12,11 +12,19 @@ hypremoji.
   and `copy(command, stdin, paste)`, which closes, copies and pastes. A picker sets `items`, `tabs`, `hints` and its
   delegates; it handles `activated(index, shift)` and adds its own keys through `keyHook(event, nav)` (return true
   when handled). The UI state (open, query, tab, selection, search mode) lives here; the services hold only data.
+  Also: `navigable: false` (always searching, Tab left to `keyHook`; the launcher's apps, run and files tabs),
+  `keyProp` (the row property the list matches rows by), `userMoved` (the selection was moved by keys or hover since
+  the query changed), `closeHook` (asked before `Esc`, a click outside or a toggle closes it; return true to stay),
+  `password` (masks the field), `navPlaceholder`, and an `above` slot between the search row and the results.
+- `PickerRow.qml`: one list row: theme icon or Nerd Font glyph, title, dimmed subtitle, a tag ("core", "AUR"), pin
+  mark, running dot. Used by the clipboard picker and the launcher.
 - `PickerWindow.qml`: the overlay window (layer namespace `layerName`, exclusive keyboard while `open`, fixed size with a
   mask, 110 ms fade/scale, `ClickAway` so clicking outside closes it without swallowing that click) with the panel column and the preview card on
-  the right (`previewVisible`, `previewTitle`, `previewInfo`, `previewBody`). Used by `Launcher.qml` too.
+  the right (`previewVisible`, `previewTitle`, `previewInfo`, `previewBody`). `panelMaxWidth` sets the window's width
+  for a panel that changes width (the launcher's packages tab), so the surface never resizes.
 - `PickerSearch.qml`: glyph, text field and tab chips (`emoji: true` draws a chip with Noto Color Emoji, `glyph: true`
-  a one-character chip), plus optional set chips left of the tabs (`sets`, the emoji picker's emoji/glyphs/symbols).
+  a one-character chip, `icon` an SVG, `tip` a hover tooltip), plus optional set chips left of the tabs (`sets`, the
+  emoji picker's emoji/glyphs/symbols). `password: true` masks the field with ●.
 - `PickerFooter.qml`: key hints, plus a left text (the emoji picker's name bar). `PickerRule.qml`: the 1 px divider.
 - `ClipboardPicker.qml` + `services/ui/ClipboardService.qml` (cliphist, thumbnails, pins, preview, copy and delete
   commands): clipboard picker, namespace `quickshell-clipboard`.
@@ -24,7 +32,7 @@ hypremoji.
   Font glyphs and symbols), namespace `quickshell-emoji`. The sets, tone row and picked row are the picker's.
 
 All three windows are created once in `shell.qml`; opening only shows them. Each picker owns its `GlobalShortcut`s and
-`IpcHandler`. The launcher uses `PickerWindow` directly, not `Picker`.
+`IpcHandler`. The text preview is fetched through `services/system/LatestProcess.qml` (newest request wins).
 
 ## Opening
 Hyprland binds `SUPER+V`, `SUPER+SHIFT+V` and `SUPER+.` to `hl.dsp.global("quickshell:clipboard" | "clipboardImages" | "emoji")`.
@@ -128,6 +136,8 @@ the filter. The arrows, `Enter` and the `Ctrl`/`Alt` keys work in both.
 In search, `Delete` only deletes the entry with the cursor at the end of the query, and `←` `→` move the text cursor
 on the text and pinned tabs.
 
-Hovering selects only when the mouse actually moves, as in the launcher.
+Hovering selects only when the mouse actually moves, as in the launcher; for 250 ms after the window opens or the
+items change, hover is ignored (rows shifting under a still cursor report it at a new place). A change of items also
+scrolls the list back to the selection.
 
 The rofi config these replaced (clipboard scripts, themes, the old launcher theme) is kept on the `rofi-legacy` branch.

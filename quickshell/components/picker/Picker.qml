@@ -7,7 +7,7 @@ import qs.core
 import qs.services.system
 import qs.services.ui
 
-// Base for the pickers (clipboard, emoji): search row, list or grid, footer, selection, every shared key, and
+// Base for the pickers (clipboard, emoji) and the launcher: search row, list or grid, footer, selection, every shared key, and
 // copy + paste into the window that had focus. A picker sets its items, tabs, delegates and actions; its data
 // comes from its service. Like Menu.qml for the bar menus.
 PickerWindow {
@@ -34,6 +34,9 @@ PickerWindow {
     property string query:     ""
     property int    selected:  0
     property bool   searching: false // false: navigation, letters are commands; Tab switches
+    property bool   navigable: true  // false: always searching, no navigation mode; Tab is left to keyHook
+    property string keyProp:   ""    // row property that identifies a row across updates (else the row object)
+    property bool   userMoved: false // the selection was moved by keys or hover since the query last changed
     property bool   tabClearsQuery: true
     readonly property var current: root.items[root.selected] ?? null
 
@@ -44,14 +47,17 @@ PickerWindow {
     // --- SEARCH ROW ---
     property string glyph:             "󰍉"
     property string searchPlaceholder: ""
+    property string navPlaceholder:    "Tab to search" // shown while navigating
     property string currentTab:        root.tab
     property var    sets:              []
     property string currentSet:        ""
     property string emptyText:         "No matches"
+    property bool   password:          false // masks the field
     readonly property alias input: search.input
 
     // --- FOOTER ---
-    readonly property var leaveHints: root.searching ? [["tab", "done"]] : [["tab", "search"], ["esc", "close"]]
+    readonly property var leaveHints: !root.navigable ? [["esc", "close"]]
+                                    : root.searching ? [["tab", "done"]] : [["tab", "search"], ["esc", "close"]]
     property var    hints:       root.leaveHints
     property string footerText:  ""
     property string footerExtra: ""
@@ -59,11 +65,14 @@ PickerWindow {
     // --- SLOTS ---
     property Component listDelegate: null
     property Component gridDelegate: null
+    property alias     above:        aboveSlot.data // between the search row and the results (a table header)
     property alias     below:        belowSlot.data // between the results and the footer
 
     // --- HOOKS ---
     // Gets every key first; return true when it handled it. nav: navigation mode (not searching).
     property var keyHook: null
+    // Asked before Esc or a click outside closes the picker; return true to stay open.
+    property var closeHook: null
 
     signal opening()                         // on show, after the target window is recorded
     signal activated(int index, bool shift)  // Enter / Shift+Enter; Ctrl+1…9 and clicks pass shift false
@@ -78,7 +87,7 @@ PickerWindow {
         root.screenName = Hyprland.focusedMonitor?.name ?? ""
         root.query     = ""
         root.selected  = 0
-        root.searching = false
+        root.searching = !root.navigable
         root.opening()
         root.open = true
     }
@@ -87,23 +96,40 @@ PickerWindow {
         root.open = false
     }
 
-    function toggle() {
-        root.open ? root.hide() : root.show()
+    function requestClose() {
+        if (!(root.closeHook && root.closeHook())) root.hide()
     }
 
-    onDismissed: root.hide()
+    function toggle() {
+        root.open ? root.requestClose() : root.show()
+    }
+
+    onDismissed: root.requestClose()
     onShown: {
         search.focusField()
         root._lastMouse = Qt.point(-1, -1)
+        root._hoverQuietUntil = Date.now() + 250
     }
 
     // --- SELECTION & TABS ---
-    onQueryChanged: root.selected = 0
-    onItemsChanged: if (root.selected >= root.items.length) root.selected = Math.max(0, root.items.length - 1)
+    onQueryChanged: {
+        root.selected  = 0
+        root.userMoved = false
+    }
+    // New rows under an unchanged selection (index 0 for a new query) don't move the view on their own.
+    onItemsChanged: {
+        root._hoverQuietUntil = Date.now() + 250
+        if (root.selected >= root.items.length) root.selected = Math.max(0, root.items.length - 1)
+        Qt.callLater(() => {
+            listView.positionViewAtIndex(root.selected, ListView.Contain)
+            gridView.positionViewAtIndex(root.selected, GridView.Contain)
+        })
+    }
 
     function move(delta) {
         if (root.items.length === 0) return
-        root.selected = Math.max(0, Math.min(root.items.length - 1, root.selected + delta))
+        root.selected  = Math.max(0, Math.min(root.items.length - 1, root.selected + delta))
+        root.userMoved = true
     }
 
     function moveRow(delta) {
@@ -164,9 +190,9 @@ PickerWindow {
             root.cycleTab(key === Qt.Key_Backtab ? -1 : 1)
         } else if (alt && (key === Qt.Key_H || key === Qt.Key_L)) {
             root.cycleTab(key === Qt.Key_H ? -1 : 1)
-        } else if (key === Qt.Key_Tab) {
+        } else if (key === Qt.Key_Tab && root.navigable) {
             root.searching = !root.searching
-        } else if (key === Qt.Key_Backtab) {
+        } else if (key === Qt.Key_Backtab && root.navigable) {
             root.searching = false
         } else if (alt && key >= Qt.Key_0 && key <= Qt.Key_9) {
             // Alt+1…9 for the first nine tabs, Alt+0 for the tenth.
@@ -190,7 +216,7 @@ PickerWindow {
         } else if (key === Qt.Key_Return || key === Qt.Key_Enter) {
             root.activated(root.selected, shift)
         } else if (key === Qt.Key_Escape) {
-            root.searching ? root.searching = false : root.hide()
+            root.searching && root.navigable ? root.searching = false : root.requestClose()
         } else if (nav && !ctrl && !alt) {
             switch (event.text) {
             case "j": root.moveRow(1);  break
@@ -209,27 +235,32 @@ PickerWindow {
         event.accepted = true
     }
 
-    // Hover selects only when the mouse really moved, so items don't change under a still cursor while typing.
+    // Hover selects only when the mouse really moved, so items don't change under a still cursor while typing. Rows
+    // that appear or shift under a still cursor report it at a new place, so hover is ignored briefly after a change.
     property point _lastMouse: Qt.point(-1, -1)
+    property real  _hoverQuietUntil: 0
 
     function hovered(index, pos) {
         if (pos.x === root._lastMouse.x && pos.y === root._lastMouse.y) return
         let first = root._lastMouse.x < 0
         root._lastMouse = pos
-        if (!first) root.selected = index
+        if (first || Date.now() < root._hoverQuietUntil) return
+        root.selected  = index
+        root.userMoved = true
     }
 
     // --- PANEL ---
     PickerSearch {
         id:          search
         glyph:       root.glyph
-        placeholder: root.searching ? root.searchPlaceholder : "Tab to search"
+        placeholder: root.searching ? root.searchPlaceholder : root.navPlaceholder
         active:      root.searching
         query:       root.query
         tabs:        root.tabs
         currentTab:  root.currentTab
         sets:        root.sets
         currentSet:  root.currentSet
+        password:    root.password
         onEdited:     (text) => root.query = text
         onKeyPressed: (event) => root.handleKey(event)
         onTabClicked: (key) => root.setTab(key)
@@ -237,6 +268,11 @@ PickerWindow {
     }
 
     PickerRule {}
+
+    Column {
+        id:    aboveSlot
+        width: parent.width
+    }
 
     // --- RESULTS ---
     Item {
@@ -259,6 +295,7 @@ PickerWindow {
         }
 
         ListView {
+            id:      listView
             visible: root.columns === 1 && count > 0
             y:       root.listPadding
             width:   parent.width
@@ -269,11 +306,15 @@ PickerWindow {
             currentIndex:    root.selected
             highlightMoveDuration: 0
             onCurrentIndexChanged: positionViewAtIndex(currentIndex, ListView.Contain)
-            model:    ScriptModel { values: root.columns === 1 ? root.items : [] }
+            model:    ScriptModel {
+                values:     root.columns === 1 ? root.items : []
+                objectProp: root.keyProp
+            }
             delegate: root.listDelegate
         }
 
         GridView {
+            id:      gridView
             visible: root.columns > 1 && count > 0
             x:       6
             y:       root.listPadding

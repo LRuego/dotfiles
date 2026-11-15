@@ -4,7 +4,6 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
 import qs.core
-import qs.components.launcher
 import qs.services.ui
 
 // SUPER+V clipboard picker: text, images (grid) and pinned tabs over cliphist. Created once; opening only shows it.
@@ -129,7 +128,7 @@ Picker {
     }
 
     listDelegate: Component {
-        LauncherRow {
+        PickerRow {
             required property var modelData
             required property int index
             width:    ListView.view.width

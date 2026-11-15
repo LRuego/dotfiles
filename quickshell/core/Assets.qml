@@ -21,6 +21,15 @@ QtObject {
     readonly property string settings:              _resolve("icons/settings.svg")
     readonly property string flask:                 _resolve("icons/flask-conical.svg")
 
+    // --- LAUNCHER TABS ---
+    readonly property string appsIcon:              _resolve("icons/squares-four-fill.svg")
+    readonly property string terminalIcon:          _resolve("icons/terminal-window-fill.svg")
+    readonly property string folderIcon:            _resolve("icons/folder-simple-fill.svg")
+    readonly property string calculatorIcon:        _resolve("icons/calculator-fill.svg")
+    readonly property string globeIcon:             _resolve("icons/globe-fill.svg")
+    readonly property string eyeSlashIcon:          _resolve("icons/eye-slash-fill.svg")
+    readonly property string bangIcon:              _resolve("icons/exclamation-mark-fill.svg")
+
     // --- LOGOS / CUSTOM ---
     readonly property string quickshell:            _resolve("app/quickshell.svg")
     readonly property string hyprland:              _resolve("app/hyprland.svg")

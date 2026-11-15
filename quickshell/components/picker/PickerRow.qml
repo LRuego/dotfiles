@@ -1,10 +1,11 @@
-// components/launcher/LauncherRow.qml
+// components/picker/PickerRow.qml
 import QtQuick
 import Quickshell
 import Quickshell.Widgets
 import qs.core
 import qs.services.ui
 
+// One list row: icon or glyph, title, subtitle, pin and running marks. Used by the launcher and the clipboard picker.
 Item {
     id: root
 
@@ -75,11 +76,11 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         width: Math.min(implicitWidth, (trailing.x - x - 12) * 0.75)
         text:  root.row.title ?? ""
-        color: ThemeState.text
+        color: root.row.accent ? ThemeState.accent : ThemeState.text
         elide: Text.ElideRight
         font.family:    Theme.fontFamily
         font.pixelSize: root.isCalc ? Theme.fontSizeLarge : root.textSize
-        font.bold:      root.isCalc
+        font.bold:      root.isCalc || !!root.row.accent
     }
 
     Text {
@@ -102,6 +103,27 @@ Item {
         anchors.rightMargin:    18
         anchors.verticalCenter: parent.verticalCenter
         spacing: 8
+
+        // A short label like "core" or "AUR"; warn colors it.
+        Rectangle {
+            visible: !!root.row.tag
+            anchors.verticalCenter: parent.verticalCenter
+            width:   tagText.implicitWidth + 10
+            height:  16
+            radius:  8
+            color:   "transparent"
+            border.width: 1
+            border.color: root.row.tagWarn ? Theme.urgent : ThemeState.border
+
+            Text {
+                id:               tagText
+                anchors.centerIn: parent
+                text:             root.row.tag ?? ""
+                color:            root.row.tagWarn ? Theme.urgent : Theme.subtext
+                font.family:      Theme.fontFamily
+                font.pixelSize:   Theme.fontSizeTiny
+            }
+        }
 
         Text {
             visible:        !!root.row.pinned

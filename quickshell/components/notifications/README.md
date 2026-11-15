@@ -10,8 +10,8 @@ A fully native notification system for Quickshell, replacing Dunst by claiming `
 - `NotificationPopup.qml` — popup window (layer shell, overlay)
 - `NotificationCenter.qml` — history panel (layer shell, overlay, slide-in)
 - `NotificationCenterCard.qml` — history card component
-- `UpdateService.qml` — singleton service, polls for pending pacman/AUR updates
-- `UpdatesSection.qml` — updates panel component, embedded at the bottom of NotificationCenter
+- `UpdatesSection.qml` — the pending-updates row at the bottom of NotificationCenter; a click opens the launcher's
+  packages tab (`services/system/UpdateService.qml` holds the data, `components/launcher/README.md` the tab)
 
 ### Data Flow
 ```
@@ -22,7 +22,7 @@ D-Bus → NotificationServer → NotificationService → popupList → Notificat
 checkupdates ─┐
 paru -Qua     ├─→ UpdateService → extraUpdates ─┐
 pacman -Sl    ┘                 → aurUpdates    ├─→ UpdatesSection → NotificationCenter
-                                → checking      ┘
+                                → checking      ┘   (click) → launcher packages tab
 ```
 
 ## Features
@@ -59,17 +59,15 @@ pacman -Sl    ┘                 → aurUpdates    ├─→ UpdatesSection →
 - Popups are instantly dismissed when the center opens
 
 ### Updates Section
-- Pinned at the bottom of the notification center
-- Polls `checkupdates` (official repos) and `paru -Qua` (AUR) every hour, each under a 120 s timeout; on startup only if the last check (kept in `~/.local/state/quickshell/updates-checked`) is over an hour old
-- A failed check (offline, database locked, AUR down) shows "Couldn't check: …" instead of "up to date", and keeps the previous list for that source
-- Manual refresh button triggers an immediate re-check
-- Packages split into `[Official]` and `[AUR]` sections
-- `[core]` packages flagged with an urgent dot indicator — these warrant extra caution
-- Click any package to copy `paru -S <pkg>` to clipboard
-- Partial upgrade warning footer always visible when expanded
-- Collapse/expand toggle — state persists in memory across notification center opens/closes
-- Shows last checked timestamp
-- Scrollable package list capped at 200px, footer always visible below
+- One row pinned at the bottom of the notification center: the package icon, "N updates pending" (or "Checking…", or
+  "Couldn't check for updates" with the reason) and the official/AUR split; while a launcher job runs, its title and
+  progress
+- Clicking it closes the center and opens the launcher's packages tab, where updates, installs and removes run (see
+  `components/launcher/README.md`, Packages tab)
+- `UpdateService` polls `checkupdates` (official repos) and `paru -Qua` (AUR) every hour, each under a 120 s timeout; the
+  lists and the time are kept in `~/.local/state/quickshell/updates-checked`, so a reload shows them and only checks
+  again if the last check is over an hour old
+- A failed check (offline, database locked, AUR down) never reads "up to date", and keeps the previous list for that source
 
 ### Persistence
 - History is saved to `~/.local/share/quickshell/notifications.json`
@@ -96,11 +94,7 @@ All tunable values live at the top of `NotificationService.qml`:
 | `popupsMax` | `5` | Max popups stacked at once |
 | `dnd` | `false` | Suppress non-critical popups when true |
 
-All tunable values for updates live at the top of `UpdateService.qml`:
-
-| Property | Default | Description |
-|---|---|---|
-| `panelCollapsed` | `true` | Initial collapsed state of the updates section |
+The update check interval is `checkEveryMs` (1 h) in `UpdateService.qml`.
 
 ## Dependencies
 
@@ -140,8 +134,3 @@ App rules (`appRules`) match the app name or desktop-entry hint, never the summa
 - `NotificationService.dnd` property already exists
 - **UI needed:** A toggle button in the `NotificationCenter.qml` header row, bound to `NotificationService.dnd`
 
-### Updates — Run Upgrade
-**Goal:** Button in the updates section footer to run `paru -Syu` directly from the notification center, launching in a terminal.
-
-- `UpdateService.refresh()` already exists for post-upgrade re-check
-- **UI needed:** A button in the footer row that runs `paru -Syu` in the user's preferred terminal

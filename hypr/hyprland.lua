@@ -605,7 +605,7 @@ local function exec(cmd)
     return hl.dsp.exec_cmd(cmd)
 end
 
--- App Launcher (Quickshell GlobalShortcut in services/ui/LauncherService.qml)
+-- App Launcher (Quickshell GlobalShortcut in components/launcher/Launcher.qml)
 bind("SPACE", hl.dsp.global("quickshell:launcher"))
 
 -- Reload Hyprland
