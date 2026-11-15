@@ -33,6 +33,24 @@ nerd-fonts update; nothing is downloaded.
 
 ---
 
+## build_icons.py
+
+Builds the UI icons in `assets/icons/` from the manifest `assets/icons/icons.tsv` (`core/Assets.qml` points at the
+files). Run by hand after editing the manifest or bumping the Phosphor version; the icons are committed and nothing is
+downloaded at runtime.
+
+**Behavior:**
+- Reads `file \t phosphor name \t weight \t optional transform` per row (Fill unless a row picks another weight)
+- Downloads each SVG from `@phosphor-icons/core` (version pinned in the script) on jsDelivr
+- Writes it with the set's header (`16x16`, `fill="#ffffff"`, so `colorize` tints it), wrapped in `<g transform>` when
+  the row has one (the USB icon is rotated upright)
+- Checks every icon path in `core/Assets.qml` exists and lists icon files nothing points at
+- Custom icons (`the_tower/`) and logos (`assets/app/`) aren't in the manifest and are left alone
+
+**Dependencies:** none (Python standard library, network access)
+
+---
+
 ## clip_thumbs.sh
 
 Thumbnails for the clipboard picker's images tab (`services/ui/ClipboardService.qml`).

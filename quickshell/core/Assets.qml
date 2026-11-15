@@ -7,26 +7,26 @@ QtObject {
         return Qt.resolvedUrl("../assets/" + path);
     }
 
-    // Icons from Phosphor Icons (https://phosphoricons.com) — MIT License
+    // UI icons: Phosphor Icons (https://phosphoricons.com), MIT; built from assets/icons/icons.tsv by scripts/build_icons.py
 
     // --- UTIL ---
     readonly property string packageIcon:           _resolve("icons/package-fill.svg")
 
     // --- UI ELEMENTS ---
-    readonly property string reload:                _resolve("icons/arrows-clockwise-fill.svg")
+    readonly property string reload:                _resolve("icons/arrow-clockwise-fill.svg")
     readonly property string caretDown:             _resolve("icons/caret-down-fill.svg")
     readonly property string caretLeft:             _resolve("icons/caret-left-fill.svg")
-    readonly property string panelLeft:             _resolve("icons/panel-left.svg")
-    readonly property string play:                  _resolve("icons/play.svg")
-    readonly property string settings:              _resolve("icons/settings.svg")
-    readonly property string flask:                 _resolve("icons/flask-conical.svg")
+    readonly property string panelLeft:             _resolve("icons/sidebar-simple-fill.svg")
+    readonly property string play:                  _resolve("icons/play-fill.svg")
+    readonly property string settings:              _resolve("icons/gear-fill.svg")
+    readonly property string flask:                 _resolve("icons/flask-fill.svg")
 
     // --- LAUNCHER TABS ---
     readonly property string appsIcon:              _resolve("icons/squares-four-fill.svg")
     readonly property string terminalIcon:          _resolve("icons/terminal-window-fill.svg")
     readonly property string folderIcon:            _resolve("icons/folder-simple-fill.svg")
     readonly property string calculatorIcon:        _resolve("icons/calculator-fill.svg")
-    readonly property string globeIcon:             _resolve("icons/globe-fill.svg")
+    readonly property string globeIcon:             _resolve("icons/globe-regular.svg")
     readonly property string eyeSlashIcon:          _resolve("icons/eye-slash-fill.svg")
     readonly property string bangIcon:              _resolve("icons/exclamation-mark-fill.svg")
 
@@ -49,16 +49,16 @@ QtObject {
     readonly property string disconnect:            _resolve("icons/x-circle-fill.svg")
 
     // --- DEVICES ---
-    readonly property string desktop:               _resolve("icons/devices/desktop.svg")
-    readonly property string server:                _resolve("icons/devices/server.svg")
-    readonly property string smartphone:            _resolve("icons/devices/device-mobile.svg")
-    readonly property string mouse:                 _resolve("icons/devices/mouse.svg")
-    readonly property string keyboard:              _resolve("icons/devices/keyboard.svg")
-    readonly property string gamepad:               _resolve("icons/devices/gamepad.svg")
-    readonly property string speaker:                _resolve("icons/devices/speaker.svg")
-    readonly property string headphones:             _resolve("icons/devices/headphones.svg")
-    readonly property string hardDrive:              _resolve("icons/devices/hard-drive.svg")
-    readonly property string eject:                  _resolve("icons/devices/eject.svg")
+    readonly property string desktop:               _resolve("icons/devices/desktop-fill.svg")
+    readonly property string server:                _resolve("icons/devices/hard-drives-fill.svg")
+    readonly property string smartphone:            _resolve("icons/devices/device-mobile-fill.svg")
+    readonly property string mouse:                 _resolve("icons/devices/mouse-fill.svg")
+    readonly property string keyboard:              _resolve("icons/devices/keyboard-fill.svg")
+    readonly property string gamepad:               _resolve("icons/devices/game-controller-fill.svg")
+    readonly property string speaker:               _resolve("icons/devices/speaker-hifi-fill.svg")
+    readonly property string headphones:            _resolve("icons/devices/headphones-fill.svg")
+    readonly property string hardDrive:             _resolve("icons/devices/hard-drives-fill.svg")
+    readonly property string eject:                 _resolve("icons/devices/eject-fill.svg")
 
     // --- DATE & TIME ---
     readonly property string clock:                 _resolve("icons/clock-fill.svg")
@@ -70,23 +70,23 @@ QtObject {
     readonly property string volumeLow:             _resolve("icons/speaker-low-fill.svg")
     readonly property string volumeHigh:            _resolve("icons/speaker-high-fill.svg")
     readonly property string microphone:            _resolve("icons/microphone-fill.svg")
-    readonly property string microphoneMute:        _resolve("icons/microphone-mute-fill.svg")
+    readonly property string microphoneMute:        _resolve("icons/microphone-slash-fill.svg")
 
     // --- CONNECTIVITY ---
-    readonly property string bluetooth:             _resolve("icons/bluetooth.svg")
-    readonly property string bluetoothConnected:    _resolve("icons/bluetooth-connected.svg")
-    readonly property string bluetoothOff:          _resolve("icons/bluetooth-slash.svg")
+    readonly property string bluetooth:             _resolve("icons/bluetooth-regular.svg")
+    readonly property string bluetoothConnected:    _resolve("icons/bluetooth-connected-regular.svg")
+    readonly property string bluetoothOff:          _resolve("icons/bluetooth-slash-regular.svg")
     readonly property string networkOff:            _resolve("icons/plugs-fill.svg")
-    readonly property string networkWired:          _resolve("icons/network-wired-fill.svg")
-    readonly property string networkWiFiHigh:       _resolve("icons/wifi-high.svg")
-    readonly property string networkWiFiMed:        _resolve("icons/wifi-medium.svg")
-    readonly property string networkWiFiLow:        _resolve("icons/wifi-low.svg")
-    readonly property string usb:                   _resolve("icons/devices/usb.svg")
+    readonly property string networkWired:          _resolve("icons/network-fill.svg")
+    readonly property string networkWiFiHigh:       _resolve("icons/wifi-high-regular.svg")
+    readonly property string networkWiFiMed:        _resolve("icons/wifi-medium-regular.svg")
+    readonly property string networkWiFiLow:        _resolve("icons/wifi-low-regular.svg")
+    readonly property string usb:                   _resolve("icons/devices/usb-fill.svg")
 
     // --- SYSTEM RESOURCES ---
-    readonly property string cpu:                   _resolve("icons/devices/cpu.svg")
-    readonly property string ram:                   _resolve("icons/devices/memory.svg")
-    readonly property string gpu:                   _resolve("icons/devices/gpu.svg")
+    readonly property string cpu:                   _resolve("icons/devices/cpu-fill.svg")
+    readonly property string ram:                   _resolve("icons/devices/memory-fill.svg")
+    readonly property string gpu:                   _resolve("icons/devices/graphics-card-fill.svg")
 
     // --- NOTIFICATIONS ---
     readonly property string bell:                  _resolve("icons/bell-fill.svg")

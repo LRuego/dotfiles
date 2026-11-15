@@ -1,0 +1,52 @@
+# Quickshell UI icons: Phosphor Icons (https://phosphoricons.com), @phosphor-icons/core 2.1.1, MIT License.
+# Built by scripts/build_icons.py; core/Assets.qml points at these files. Fill unless picked otherwise.
+# Not listed (custom or logos): the_tower/*.svg and ../app/*.
+# file	phosphor	weight	transform
+package-fill.svg	package	fill
+arrow-clockwise-fill.svg	arrow-clockwise	fill
+caret-down-fill.svg	caret-down	fill
+caret-left-fill.svg	caret-left	fill
+sidebar-simple-fill.svg	sidebar-simple	fill
+play-fill.svg	play	fill
+gear-fill.svg	gear	fill
+flask-fill.svg	flask	fill
+squares-four-fill.svg	squares-four	fill
+terminal-window-fill.svg	terminal-window	fill
+folder-simple-fill.svg	folder-simple	fill
+calculator-fill.svg	calculator	fill
+globe-regular.svg	globe	regular
+eye-slash-fill.svg	eye-slash	fill
+exclamation-mark-fill.svg	exclamation-mark	fill
+monitor-arrow-up-fill.svg	monitor-arrow-up	fill
+x-circle-fill.svg	x-circle	fill
+devices/desktop-fill.svg	desktop	fill
+devices/hard-drives-fill.svg	hard-drives	fill
+devices/device-mobile-fill.svg	device-mobile	fill
+devices/mouse-fill.svg	mouse	fill
+devices/keyboard-fill.svg	keyboard	fill
+devices/game-controller-fill.svg	game-controller	fill
+devices/speaker-hifi-fill.svg	speaker-hifi	fill
+devices/headphones-fill.svg	headphones	fill
+devices/eject-fill.svg	eject	fill
+devices/usb-fill.svg	usb	fill	rotate(-90 128 128)
+devices/cpu-fill.svg	cpu	fill
+devices/memory-fill.svg	memory	fill
+devices/graphics-card-fill.svg	graphics-card	fill
+clock-fill.svg	clock	fill
+calendar-dots-fill.svg	calendar-dots	fill
+speaker-none-fill.svg	speaker-none	fill
+speaker-slash-fill.svg	speaker-slash	fill
+speaker-low-fill.svg	speaker-low	fill
+speaker-high-fill.svg	speaker-high	fill
+microphone-fill.svg	microphone	fill
+microphone-slash-fill.svg	microphone-slash	fill
+bluetooth-regular.svg	bluetooth	regular
+bluetooth-connected-regular.svg	bluetooth-connected	regular
+bluetooth-slash-regular.svg	bluetooth-slash	regular
+plugs-fill.svg	plugs	fill
+network-fill.svg	network	fill
+wifi-high-regular.svg	wifi-high	regular
+wifi-medium-regular.svg	wifi-medium	regular
+wifi-low-regular.svg	wifi-low	regular
+bell-fill.svg	bell	fill
+bell-ringing-fill.svg	bell-ringing	fill
