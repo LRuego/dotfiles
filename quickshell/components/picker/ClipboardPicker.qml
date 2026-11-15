@@ -1,5 +1,6 @@
 // components/picker/ClipboardPicker.qml
 import QtQuick
+import QtQuick.Controls
 import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
@@ -83,12 +84,20 @@ Picker {
         let atEnd = root.input.cursorPosition === root.input.text.length
         let cmd   = nav && !ctrl && !alt ? event.text : ""
 
-        if (root.current?.image && ((ctrl && key === Qt.Key_O) || (nav && !ctrl && !alt && key === Qt.Key_Space))) {
+        if (root.previewFocused && nav && !ctrl && !alt && root.scrollKey(event)) {
+            // scrolled the focused preview
+        } else if (nav && !ctrl && !alt && root.columns === 1 && (cmd === "l" || cmd === "h")) {
+            root.previewFocused = cmd === "l" && root.previewVisible
+        } else if (!root.current?.image && root._openTarget !== "" && ((ctrl && key === Qt.Key_O) || cmd === "o")) {
+            root.openText()
+        } else if (root.current?.image && ((ctrl && key === Qt.Key_O) || (nav && !ctrl && !alt && key === Qt.Key_Space))) {
             root.imageAction("view")
         } else if (root.current?.image && ((ctrl && key === Qt.Key_E) || cmd === "e")) {
             root.imageAction("edit")
         } else if (root.current?.image && cmd === "s") {
             root.imageAction("save")
+        } else if (root._markdown && ((ctrl && key === Qt.Key_M) || cmd === "m")) {
+            root.rawPreview = !root.rawPreview
         } else if ((ctrl && key === Qt.Key_S) || cmd === "p") {
             ClipboardService.togglePin(root.current)
         } else if ((ctrl && key === Qt.Key_H) || (key === Qt.Key_Delete && (atEnd || nav)) || cmd === "d" || cmd === "x") {
@@ -107,8 +116,14 @@ Picker {
         // Images trade the move hint for their actions.
         let image = !item.image ? [] : root.searching ? [["^o", "view"], ["^e", "edit"]]
                   : [["spc", "view"], ["e", "edit"], ["s", "save"]]
-        return (root.searching || item.image ? [] : [[root.columns > 1 ? "hjkl" : "j/k", "move"]])
-            .concat([["↵", "copy"]].concat(root.targetAddress !== "" ? [["⇧↵", "paste"]] : []), image,
+        let open  = item.image || root._openTarget === "" ? []
+                  : [[root.searching ? "^o" : "o", /^https?:\/\//.test(root._openTarget) ? "open link" : "open"]]
+        let focus = root.searching || item.image || !root.previewVisible ? []
+                  : [[root.previewFocused ? "h" : "l", root.previewFocused ? "list" : "preview"]]
+        return (root.searching || item.image ? [] : [[root.columns > 1 ? "hjkl" : "j/k", root.previewFocused ? "scroll" : "move"]])
+            .concat(focus, [["↵", "copy"]].concat(root.targetAddress !== "" ? [["⇧↵", "paste"]] : []), image, open,
+                    !root._markdown ? []
+                    : [[root.searching ? "^m" : "m", root.rawPreview ? "rendered" : "raw"]],
                     [[keys.pin, ClipboardService.pinFor(item) ? "unpin" : "pin"],
                      [keys.del, item.key ? "unpin" : "delete"]])
             .concat(root.leaveHints)
@@ -201,8 +216,62 @@ Picker {
     }
 
     // --- PREVIEW ---
-    onCurrentChanged: ClipboardService.loadPreview(root.open ? root.current : null)
-    onOpenChanged:    ClipboardService.loadPreview(root.open ? root.current : null)
+    // Markdown entries render unless m (^m) switched them to raw; each entry starts rendered.
+    property bool rawPreview: false
+    readonly property bool _markdown:       ClipboardService.previewMarkdown && ClipboardService.previewReady(root.current)
+    readonly property bool _renderMarkdown: root._markdown && !root.rawPreview
+
+    onCurrentChanged: {
+        root.rawPreview       = false
+        previewFlick.contentY = 0
+        ClipboardService.loadPreview(root.open ? root.current : null)
+    }
+    onOpenChanged: {
+        root.previewFocused = false
+        ClipboardService.loadPreview(root.open ? root.current : null)
+    }
+    onSearchingChanged: if (root.searching) root.previewFocused = false
+    onTabChanged:       root.previewFocused = false
+    onPreviewVisibleChanged: if (!root.previewVisible) root.previewFocused = false
+
+    // l focuses the preview, h goes back to the list; while focused j/k (arrows) scroll and g/G jump to its ends.
+    function scrollKey(event) {
+        let t    = event.text
+        let k    = event.key
+        let step = Theme.fontSizeTiny * 3
+        let end  = Math.max(0, previewFlick.contentHeight - previewFlick.height)
+        let y
+        if (t === "j" || k === Qt.Key_Down)    y = previewFlick.contentY + step
+        else if (t === "k" || k === Qt.Key_Up) y = previewFlick.contentY - step
+        else if (t === "g")                    y = 0
+        else if (t === "G")                    y = end
+        else return false
+        previewFlick.contentY = Math.max(0, Math.min(end, y))
+        return true
+    }
+
+    // o (^o) opens a link in the browser and a path with its default app; text with links opens the first one.
+    readonly property string _openTarget: {
+        let item = root.current
+        if (!item || item.image) return ""
+        let text = (ClipboardService.previewReady(item) ? ClipboardService.previewText : item.key ? item.preview : item.text).trim()
+        if (/^[~\/][^\s]*$/.test(text)) return text
+        let url = /^https?:\/\/\S+$/.test(text) ? text : (text.match(/https?:\/\/[^\s<>()\[\]"'`]+/) ?? [""])[0]
+        return url.replace(/[.,;:!?]+$/, "") // sentence punctuation after a link isn't part of it
+    }
+
+    function openText() {
+        let target = root._openTarget
+        root.hide()
+        if (/^https?:\/\//.test(target)) root.openUrl(target)
+        else Quickshell.execDetached(["xdg-open", target.replace(/^~(?=\/|$)/, Quickshell.env("HOME"))])
+    }
+
+    function openUrl(url) {
+        let browser = Array.from(UserConfig.launcherBrowser)
+        if (browser.length > 0) Quickshell.execDetached(browser.concat([url]))
+        else                    Qt.openUrlExternally(url)
+    }
 
     previewVisible: root.open && ClipboardService.previewReady(root.current)
     previewTitle:   !root.current ? "" : root.current.image ? "Image" : root.current.key ? "Pinned text" : "Text"
@@ -221,18 +290,42 @@ Picker {
             // Pins point at the full image (often a 4K screenshot); decode it at the thumbnails' size.
             sourceSize:   Qt.size(480, 480)
         },
-        Text {
+        Flickable {
+            id:             previewFlick
             visible:        !root.current?.image
             anchors.fill:   parent
             clip:           true
-            text:           ClipboardService.previewText
-            textFormat:     Text.PlainText
-            wrapMode:       Text.WrapAnywhere
-            color:          ThemeState.text
-            opacity:        0.85
-            font.family:    Theme.fontFamily
-            font.pixelSize: Theme.fontSizeTiny
-            lineHeight:     1.15
+            contentWidth:   width
+            contentHeight:  previewText.implicitHeight
+            boundsBehavior: Flickable.StopAtBounds
+            flickableDirection: Flickable.VerticalFlick
+
+            Connections {
+                target: ClipboardService
+                function onPreviewTextChanged() { previewFlick.contentY = 0 }
+            }
+
+            ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+
+            Text {
+                id:             previewText
+                width:          previewFlick.width - 8
+                text:           root._renderMarkdown ? ClipboardService.previewRendered : ClipboardService.previewText
+                textFormat:     root._renderMarkdown ? Text.MarkdownText : Text.PlainText
+                wrapMode:       root._renderMarkdown ? Text.Wrap : Text.WrapAnywhere
+                linkColor:      ThemeState.accent
+                onLinkActivated: (link) => {
+                    root.hide()
+                    if (/^https?:/.test(link)) root.openUrl(link)
+                    else Qt.openUrlExternally(link)
+                }
+                HoverHandler { cursorShape: parent.hoveredLink !== "" ? Qt.PointingHandCursor : Qt.ArrowCursor }
+                color:          ThemeState.text
+                opacity:        0.85
+                font.family:    Theme.fontFamily
+                font.pixelSize: Theme.fontSizeTiny
+                lineHeight:     1.15
+            }
         }
     ]
 }

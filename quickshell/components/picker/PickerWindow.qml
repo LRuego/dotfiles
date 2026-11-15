@@ -25,6 +25,7 @@ PanelWindow {
 
     // Preview card beside the panel: title on top, previewBody in the middle, info in a footer.
     property bool   previewVisible: false
+    property bool   previewFocused: false // its border takes the accent while keys go to it
     property string previewTitle:   ""
     property string previewInfo:    ""
     property int    footerHeight:   30
@@ -115,7 +116,7 @@ PanelWindow {
 
         color:        panel.color
         radius:       Theme.cornerRadius
-        border.color: ThemeState.border
+        border.color: root.previewFocused ? ThemeState.accent : ThemeState.border
         border.width: 1
 
         Text {

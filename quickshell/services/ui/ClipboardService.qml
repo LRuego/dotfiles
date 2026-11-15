@@ -188,9 +188,11 @@ Item {
     }
 
     // --- PREVIEW ---
-    // The entry in full (first 40 lines) and its size; images get their type, dimensions and size.
-    property string previewText: ""
-    property string previewInfo: ""
+    // The entry (first 20000 bytes, the card scrolls) and its size; images get their type, dimensions and size.
+    property string previewText:     ""
+    property string previewInfo:     ""
+    property bool   previewMarkdown: false
+    property string previewRendered: "" // the Markdown to render (see _renderable), "" when not Markdown
     property string _previewFor: ""
     property var    _wanted:     null
 
@@ -218,6 +220,49 @@ Item {
         return `${lines}${cut ? "+" : ""} line${lines === 1 ? "" : "s"} · ${text.length}${cut ? "+" : ""} chars`
     }
 
+    // cliphist keeps no MIME type (and apps copy Markdown as text/plain), so it's guessed from the text: one fence or
+    // table divider, or two different weaker marks. Scripts, HTML and code-heavy text never count.
+    function _isMarkdown(text) {
+        let lines = text.split("\n")
+        if (lines.length < 2 || /^#!/.test(text) || /^\s*<[!?a-zA-Z]/.test(text)) return false
+        if (lines.filter(l => /[;{]\s*$/.test(l)).length > lines.length / 3) return false
+        if (/^ {0,3}(`{3,}|~{3,})/m.test(text)) return true
+        if (/^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$/m.test(text)) return true
+        let marks = [
+            /^#{2,6} \S|^# \S[^\n]*\n[ \t]*$/m,       // heading (a lone # only before a blank line: shell/yaml comments)
+            /^\s*[-*+] \[[ xX]\] /m,                // task
+            /\[[^\]\n]+\]\([^)\s]+\)/,                // link
+            /\*\*[^*\n]+\*\*/,                        // bold (not __x__: python dunders)
+            /`[^`\n]+`/,                           // inline code
+            /^> /m                                 // quote
+        ].filter(re => re.test(text)).length
+        if (lines.filter(l => /^\s*([-*+]|\d+\.) \S/.test(l)).length >= 2) marks++
+        return marks >= 2
+    }
+
+    // What a Markdown preview renders: images become their alt text (nothing is fetched), a fence the cut left open is closed.
+    function _renderable(text, cut) {
+        let shown = text.replace(/!\[([^\]\n]*)\](\([^)\n]*\)|\[[^\]\n]*\])/g, "$1").replace(/<img\b[^>]*>/gi, "")
+        if (!cut) return shown
+        let open = ""
+        for (let l of shown.split("\n")) {
+            let m = l.match(/^ {0,3}(`{3,}|~{3,})/)
+            if (!m) continue
+            if (open === "") open = m[1]
+            else if (m[1][0] === open[0] && m[1].length >= open.length && /^ {0,3}[`~]+\s*$/.test(l)) open = ""
+        }
+        return open === "" ? shown : shown + "\n" + open
+    }
+
+    function _setPreview(text, cut, key) {
+        let md = root._isMarkdown(text)
+        root.previewText     = text
+        root.previewRendered = md ? root._renderable(text, cut) : ""
+        root.previewMarkdown = md
+        root.previewInfo     = (md ? "markdown · " : "") + root._countInfo(text, cut)
+        root._previewFor     = key
+    }
+
     function _runPreview() {
         let item = root._wanted
         if (!item || item.image || item.key) previewProc.cancel() // its text would hide this entry's preview
@@ -226,15 +271,15 @@ Item {
             return
         }
         if (item.image) {
-            root.previewText = ""
-            root.previewInfo = `${item.ext} · ${item.dims} · ${item.size}`
+            root.previewText     = ""
+            root.previewRendered = ""
+            root.previewMarkdown = false
+            root.previewInfo     = `${item.ext} · ${item.dims} · ${item.size}`
             root._previewFor = root._keyOf(item)
             return
         }
         if (item.key) {
-            root.previewText = item.text.split("\n").slice(0, 40).join("\n")
-            root.previewInfo = root._countInfo(item.text, false)
-            root._previewFor = item.key
+            root._setPreview(item.text, false, item.key)
             return
         }
         previewProc.request(item.id)
@@ -246,9 +291,7 @@ Item {
         onAnswered: (id, text) => {
             let cut  = text.length > 20000
             let body = cut ? text.slice(0, 20000) : text
-            root.previewText = body.split("\n").slice(0, 40).join("\n")
-            root.previewInfo = root._countInfo(body, cut)
-            root._previewFor = id
+            root._setPreview(body, cut, id)
         }
     }
 

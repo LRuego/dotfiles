@@ -61,7 +61,16 @@ Tabs **text · images · pinned** (`Ctrl+Tab`, `Alt+1/2/3`, or click). `SUPER+V`
 - History is `cliphist list` (run on every open, previews 400 characters wide), newest first. cliphist itself is fed by
   the `wl-paste --watch cliphist store` lines in `hypr/hyprland.lua` (1000 items).
 - Text rows: link 󰌷, path , else 󰅍. cliphist's list folds newlines, so the preview card decodes the selected entry
-  (60 ms debounce, first 20000 bytes) and shows its first 40 lines with a line and character count.
+  (60 ms debounce, first 20000 bytes) and shows it with a line and character count. The card scrolls (mouse wheel,
+  or `l` to focus it, then `j`/`k`, the arrows, `g`/`G`; `h` goes back to the list) and starts at the top per entry.
+- Links: `o` (`Ctrl+O`) opens a link entry in the launcher's browser (`launcherBrowser`), a path entry with
+  `xdg-open`, and other text at its first link; links in a rendered Markdown preview open on click. Both close the picker.
+- Markdown: cliphist keeps no MIME type (and apps copy Markdown as `text/plain`), so the preview guesses from the text: a
+  code fence or table divider, or two different weaker marks (heading, list, task, link, `**bold**`, inline code,
+  quote); a lone `# ` line only counts before a blank line, so shell/YAML comments don't. Scripts (`#!`), HTML and
+  code-heavy text never count. A match renders as Markdown with `markdown` in the info line; `m` (`Ctrl+M`) switches it
+  to raw and back. Images render as their alt text (nothing is fetched); a fence the 20000-byte cut left open is closed.
+  Sentence punctuation after a link (`.`, `,`, `?` …) is left out of what `o` opens.
 - Images: a 4-column grid of thumbnails, made by `scripts/clip_thumbs.sh` into `$XDG_RUNTIME_DIR/quickshell/clip-thumbs/`
   (`<id>.png`, at most 480 px, ~100 ms each the first time, then reused until logout; ones gone from history are deleted).
   The full images are 2 MiB 4K screenshots, so only thumbnails are kept. The preview card draws the thumbnail with the
@@ -115,7 +124,7 @@ the filter. The arrows, `Enter` and the `Ctrl`/`Alt` keys work in both.
 |---|---|---|
 | `Tab` | search / back to navigation | search / back to navigation |
 | `j` `k` (`↓` `↑`, `Ctrl+J/K`, `Ctrl+N/P`) | move (a row in the grid) | move a row |
-| `h` `l` (`←` `→`) | move in the images grid | move |
+| `h` `l` (`←` `→`) | move in the images grid; text: `l` focus the preview, `h` back to the list | move |
 | `g` / `G` | first / last | first / last |
 | `H` / `L` (`Alt+H` / `Alt+L` in search too, `Ctrl+Shift+Tab` / `Ctrl+Tab`) | previous / next tab | previous / next category |
 | `[` / `]` | | previous / next set (emoji, glyphs, symbols) |
@@ -129,6 +138,8 @@ the filter. The arrows, `Enter` and the `Ctrl`/`Alt` keys work in both.
 | `Backspace` | | drop from the picked row |
 | `e` (`Ctrl+E`) | images: edit in satty | |
 | `s` | images: save to `~/Pictures/Clipboard/` | |
+| `m` (`Ctrl+M`) | Markdown preview: raw / rendered | |
+| `o` (`Ctrl+O`) | text: open the link (browser) or path (`xdg-open`) | |
 | `y` | | glyphs: copy the name |
 | `Ctrl+U` | clear the query | clear the query |
 | `Esc` | leave search, else close | back from tones, leave search, clear the picked row, else close |
