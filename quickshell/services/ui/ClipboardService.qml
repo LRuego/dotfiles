@@ -58,10 +58,10 @@ Item {
         return root.thumbs[id] ? "file://" + root.thumbDir + "/" + id + ".png" : ""
     }
 
-    // Only images without a thumbnail yet are sent; new ones are applied in batches, not one map copy per line.
+    // Runs when an image lacks a thumbnail; sends every image id, since the script deletes thumbnails of ids not passed.
     function _makeThumbs() {
-        let ids = root.history.filter(h => h.image && !root.thumbs[h.id]).map(h => h.id)
-        if (ids.length === 0 || thumbProc.running) return
+        let ids = root.history.filter(h => h.image).map(h => h.id)
+        if (!ids.some(id => !root.thumbs[id]) || thumbProc.running) return
         thumbProc.command = [Quickshell.shellPath("scripts/clip_thumbs.sh"), root.thumbDir].concat(ids)
         thumbProc.running = true
     }
