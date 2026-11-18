@@ -56,7 +56,7 @@ A window only gets the clipboard while it has keyboard focus (Wayland), so pasti
 keys but not the text; that's why it pastes after focus is back on the window, not while the picker is open.
 
 ## Clipboard
-Tabs **text · images · pinned** (`Ctrl+Tab`, `Alt+1/2/3`, or click). `SUPER+V` opens on text, `SUPER+SHIFT+V` on images.
+Tabs **text · images · pinned**, drawn as Phosphor icons like the launcher's (`Assets.textIcon`, `imageIcon`, `pinIcon`; named on hover) (`Ctrl+Tab`, `Alt+1/2/3`, or click). `SUPER+V` opens on text, `SUPER+SHIFT+V` on images.
 - History is `cliphist list` (run on every open, previews 400 characters wide), newest first. cliphist itself is fed by
   the `wl-paste --watch cliphist store` lines in `hypr/hyprland.lua` (1000 items).
 - Text rows: link 󰌷, path , else 󰅍. cliphist's list folds newlines, so the preview card decodes the selected entry

@@ -30,6 +30,11 @@ QtObject {
     readonly property string eyeSlashIcon:          _resolve("icons/eye-slash-fill.svg")
     readonly property string bangIcon:              _resolve("icons/exclamation-mark-fill.svg")
 
+    // --- CLIPBOARD TABS ---
+    readonly property string textIcon:              _resolve("icons/text-aa-fill.svg")
+    readonly property string imageIcon:             _resolve("icons/image-fill.svg")
+    readonly property string pinIcon:               _resolve("icons/push-pin-fill.svg")
+
     // --- LOGOS / CUSTOM ---
     readonly property string quickshell:            _resolve("app/quickshell.svg")
     readonly property string hyprland:              _resolve("app/hyprland.svg")

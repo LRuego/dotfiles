@@ -17,7 +17,8 @@ Picker {
     cellHeight:     Math.floor(root.maxRows * root.rowHeight / root.gridRows)
     tabClearsQuery: false
 
-    tabs: ["text", "images", "pinned"].map(t => ({ key: t, label: t }))
+    readonly property var _tabIcons: ({ text: Assets.textIcon, images: Assets.imageIcon, pinned: Assets.pinIcon })
+    tabs: ["text", "images", "pinned"].map(t => ({ key: t, label: t, icon: root._tabIcons[t], tip: t }))
     tab:  "text"
 
     glyph:             "󰅇"
