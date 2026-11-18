@@ -21,7 +21,7 @@ Menu {
     property int todayYear:  new Date().getFullYear()
 
     onVisibleChanged: {
-        if (!visible) globalTooltip.hide(null)
+        if (!visible) TooltipService.hide(null)
         if (visible) {
             let now = new Date()
             today = now.getDate()
@@ -279,13 +279,13 @@ Menu {
 
                         onEntered: {
                             if (!dayCell.hasEvents) return
-                            globalTooltip.hide(null)
+                            TooltipService.hide(null)
                             let events = CalendarService.getEventsForDate(dayCell.cellDateStr)
-                            globalTooltip.show(cellArea, events.map(e => e.name).join("\n"))
+                            TooltipService.show(cellArea, events.map(e => e.name).join("\n"))
                         }
 
                         onExited: {
-                            if (dayCell.hasEvents) globalTooltip.hide(cellArea)
+                            if (dayCell.hasEvents) TooltipService.hide(cellArea)
                         }
                     }
                 }

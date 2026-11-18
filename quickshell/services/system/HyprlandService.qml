@@ -4,7 +4,6 @@ import QtQuick
 import Quickshell
 import Quickshell.Hyprland
 import qs.core
-import qs.services.ui
 
 Item {
     id: root
@@ -12,6 +11,8 @@ Item {
     // --- DATA EXPOSURE ---
     readonly property var workspaces:       Hyprland.workspaces
     readonly property var focusedWorkspace: Hyprland.focusedWorkspace
+
+    signal configReloaded()
 
     // --- COMPOSITOR EVENTS ---
     Connections {
@@ -22,10 +23,7 @@ Item {
                 root.settling = true;
                 refreshDelay.restart();
             }
-            if (event.name === "configreloaded") {
-                NotificationService.notify({ source: "Hyprland", title: "Configuration reloaded", icon: Assets.hyprland,
-                                             timeout: 2500, transient: true });
-            }
+            if (event.name === "configreloaded") root.configReloaded();
         }
     }
 

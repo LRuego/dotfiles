@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import "aurRules.js" as AurRules
+import qs.core
 
 // The launcher's AUR review: for each AUR package about to be built, the asked-for ones and the AUR dependencies paru
 // would build with them (scripts/aur_deps.sh), what its build files change since you last approved it
@@ -28,7 +29,7 @@ Singleton {
     property var _reviewed: ({}) // pkgbase -> { commit, maintainer, at }
     property var _queue:    []   // indexes still to fetch
 
-    readonly property string _statePath: Quickshell.env("HOME") + "/.local/state/quickshell/aur-reviewed.json"
+    readonly property string _statePath: Paths.state + "/aur-reviewed.json"
 
     function _item(name, extra) {
         return Object.assign({ name: name, base: name, status: "loading", error: "", head: "", first: false, files: [],

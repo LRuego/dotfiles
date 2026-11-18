@@ -163,28 +163,12 @@ PickerWindow {
     }
 
     // --- COPY & PASTE ---
-    // Closes, runs the copy command (stdin: text written to it), then pastes into the target window if asked.
-    function copy(command, stdin, paste) {
+    // Closes, copies (a CopyService spec), then pastes into the target window if asked.
+    function copy(spec, paste) {
         root.hide()
-        copier.paste   = paste && root.targetAddress !== ""
-        copier.input   = stdin ?? ""
-        copier.command = command
-        copier.running = true
-    }
-
-    Process {
-        id: copier
-        property bool   paste: false
-        property string input: ""
-        stdinEnabled: true
-        onStarted: {
-            if (input !== "") write(input)
-            stdinEnabled = false // closes stdin so wl-copy takes what was written
-        }
-        onExited: {
-            stdinEnabled = true
-            if (paste) HyprlandService.pasteInto(root.targetAddress, root.targetClass)
-        }
+        let address = paste ? root.targetAddress : ""
+        let cls     = root.targetClass
+        CopyService.copy(spec, ok => { if (ok && address !== "") HyprlandService.pasteInto(address, cls) })
     }
 
     // --- KEYS ---

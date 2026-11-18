@@ -7,10 +7,9 @@ import qs.services.ui
 PopupWindow {
     id: root
 
-    // --- API ---
-    property var    anchorItem: null
-    property string text:       ""
-    property int    delay:      500
+    // Draws TooltipService's state; components call TooltipService.show(item, text) / hide(item).
+    readonly property var    anchorItem: TooltipService.anchorItem
+    readonly property string text:       TooltipService.text
 
     // --- WINDOW CONFIG ---
     // Empty mask so tooltip never steals focus or intercepts clicks
@@ -41,29 +40,8 @@ PopupWindow {
     implicitWidth:  Math.max(40, textItem.contentWidth + 16)
     implicitHeight: Math.max(20, textItem.contentHeight + 10)
 
-    visible: false
+    visible: TooltipService.shown && root.anchorItem !== null
     color:   "transparent"
-
-    // --- API ---
-    function show(item, content) {
-        if (root.visible && root.anchorItem === item && root.text === content) return
-        root.anchorItem = item
-        root.text       = content
-        delayTimer.restart()
-    }
-
-    function hide(item) {
-        if (item === null || item === undefined || root.anchorItem === item) {
-            delayTimer.stop()
-            root.visible = false
-        }
-    }
-
-    Timer {
-        id:          delayTimer
-        interval:    root.delay
-        onTriggered: root.visible = true
-    }
 
     // --- VISUALS ---
     Rectangle {

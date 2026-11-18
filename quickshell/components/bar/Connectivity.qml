@@ -18,8 +18,8 @@ Module {
 
     // --- HELPERS ---
     readonly property string netIcon: {
-        if (NetworkService.statusText === "Eth") return Assets.networkWired
-        if (NetworkService.statusText === "WiFi") {
+        if (NetworkService.connection === "ethernet") return Assets.networkWired
+        if (NetworkService.connection === "wifi") {
             if (NetworkService.signal >= 75) return Assets.networkWiFiHigh
             if (NetworkService.signal >= 45) return Assets.networkWiFiMed
             return Assets.networkWiFiLow
@@ -27,7 +27,7 @@ Module {
         return Assets.networkOff
     }
 
-    readonly property color netColor: NetworkService.statusText === "Off" ? Theme.urgent : ThemeState.accent
+    readonly property color netColor: NetworkService.connection === "none" ? Theme.urgent : ThemeState.accent
 
     readonly property color btColor: {
         if (!BluetoothService.powered)   return Theme.subtext

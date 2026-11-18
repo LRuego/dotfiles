@@ -351,7 +351,7 @@ Picker {
             text = EmojiService.display(e)
             EmojiService.record(e.base ?? e)
         }
-        root.copy(EmojiService.copyCommand(text, true), "", !shift)
+        root.copy({ text: text, sensitive: true }, !shift) // sensitive: cliphist skips it, picks stay out of history
     }
 
     // Glyphs: y copies the name (md-clipboard) for configs that take icon names; it stays in cliphist.
@@ -359,7 +359,7 @@ Picker {
         let e = root.currentCell
         if (!e || root.set !== "glyphs") return
         EmojiService.record(e)
-        root.copy(EmojiService.copyCommand(e.name, false), "", false)
+        root.copy({ text: e.name }, false)
     }
 
     // Movement, Enter and sections are the picker's own (cells, not the base's rows); sets are the base's tabs.
@@ -474,8 +474,8 @@ Picker {
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape:  Qt.PointingHandCursor
-                            onEntered:    globalTooltip.show(stripChip, root.sectionNames[stripChip.modelData] ?? stripChip.modelData)
-                            onExited:     globalTooltip.hide(stripChip)
+                            onEntered:    TooltipService.show(stripChip, root.sectionNames[stripChip.modelData] ?? stripChip.modelData)
+                            onExited:     TooltipService.hide(stripChip)
                             onClicked:    root.stripClicked(stripChip.modelData)
                         }
                     }

@@ -69,7 +69,7 @@ Menu {
 
             onClicked: (button) => {
                 if (button === Qt.LeftButton) {
-                    UtilService.copyToClipboard(modelData.ip)
+                    CopyService.copyText(modelData.ip)
                     NotificationService.notify({ source: "Tailscale", title: "IP copied", body: modelData.ip,
                                                  icon: Assets.tailscaleIcon, timeout: 1500, transient: true })
                 }
@@ -181,6 +181,6 @@ Menu {
     MenuFooter {
         icon:  Assets.tailscaleIcon
         label: "Open Admin Console"
-        onActivated: UtilService.openUrl("https://login.tailscale.com/admin")
+        onActivated: Qt.openUrlExternally("https://login.tailscale.com/admin")
     }
 }

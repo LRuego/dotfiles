@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
+import qs.core
 
 // Installed apps for the launcher: fzf search, frecency, pins, run-mode command history, opened files, calc history, bang edits and running windows.
 Item {
@@ -251,11 +252,11 @@ Item {
         saveDelay.restart()
     }
 
-    readonly property string statePath: Quickshell.env("HOME") + "/.local/state/quickshell/launcher.json"
+    readonly property string statePath: Paths.state + "/launcher.json"
 
     Process {
         running: true
-        command: ["mkdir", "-p", Quickshell.env("HOME") + "/.local/state/quickshell"]
+        command: ["mkdir", "-p", Paths.state]
     }
 
     FileView {

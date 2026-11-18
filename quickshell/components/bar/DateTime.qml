@@ -5,6 +5,7 @@ import qs.core
 import qs.components.base
 import qs.components.menus
 import qs.services.system
+import qs.services.ui
 
 Module {
     id: root
@@ -19,9 +20,9 @@ Module {
 
         onHoveredChanged: {
             if (hovered) {
-                globalTooltip.show(timeItem, ClockService.utcTime)
+                TooltipService.show(timeItem, ClockService.utcTime)
             } else {
-                globalTooltip.hide(timeItem)
+                TooltipService.hide(timeItem)
             }
         }
 
@@ -33,8 +34,8 @@ Module {
             id:         timeContextMenu
             anchorItem: timeItem
             model: [
-                { text: "Copy Time", action: () => UtilService.copyToClipboard(ClockService.time) },
-                { text: "Copy Date", action: () => UtilService.copyToClipboard(ClockService.fullDate) }
+                { text: "Copy Time", action: () => CopyService.copyText(ClockService.time) },
+                { text: "Copy Date", action: () => CopyService.copyText(ClockService.fullDate) }
             ]
         }
 

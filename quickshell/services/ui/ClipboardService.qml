@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.services.system
+import qs.core
 
 // Clipboard data for the SUPER+V picker: cliphist history split into text and images, thumbnails, pins, the
 // selected entry's preview, and the commands that copy or delete an entry.
@@ -50,7 +51,7 @@ Item {
 
     // --- THUMBNAILS ---
     // Small copies for the grid and the preview card, made once per image by clip_thumbs.sh and kept until logout.
-    readonly property string thumbDir: Quickshell.env("XDG_RUNTIME_DIR") + "/quickshell/clip-thumbs"
+    readonly property string thumbDir: Paths.runtime + "/clip-thumbs"
     property var thumbs: ({}) // id -> true once its thumbnail exists
 
     function thumbUrl(id) {
@@ -95,7 +96,7 @@ Item {
     // Kept in ~/.local/state/quickshell/clipboard.json (images as files beside it), outside cliphist's 1000-item cap.
     // { key, text, preview } or { key, from, image: file path, ext, dims, size }
     property var pins: []
-    readonly property string _stateDir: Quickshell.env("HOME") + "/.local/state/quickshell"
+    readonly property string _stateDir: Paths.state
     readonly property string _pinDir:   root._stateDir + "/clip-pins"
 
     // History rows matching a pin get its mark: images by the id they were pinned from, text by its preview.
@@ -296,22 +297,18 @@ Item {
     }
 
     // --- COPY & DELETE ---
-    // The command that puts the entry on the clipboard; input is written to its stdin (pinned text).
-    function copyCommand(item) {
-        let mime = item.ext === "jpg" ? "jpeg" : item.ext
-        if (item.key) return item.image
-            ? { command: ["sh", "-c", 'wl-copy --type "image/$2" < "$1"', "sh", item.image, mime], input: "" }
-            : { command: ["wl-copy"], input: item.text }
-        return item.image
-            ? { command: ["sh", "-c", 'cliphist decode "$1" | wl-copy --type "image/$2"', "sh", item.id, mime], input: "" }
-            : { command: ["sh", "-c", 'cliphist decode "$1" | wl-copy', "sh", item.id], input: "" }
+    // What puts the entry back on the clipboard (a CopyService spec): pins from their own text or file, history from cliphist.
+    function copySpec(item) {
+        let type = item.image ? CopyService.imageMime(item.ext) : ""
+        if (item.key) return item.image ? { file: item.image, type: type } : { text: item.text }
+        return { cliphist: item.id, type: type }
     }
 
     // --- IMAGE ACTIONS ---
     // view: feh, edit: satty (saves to Screenshots, Esc copies), save: copy to ~/Pictures/Clipboard.
     // History images are decoded once to $XDG_RUNTIME_DIR/quickshell/clip-open; pins use their own file.
-    readonly property string _openDir: Quickshell.env("XDG_RUNTIME_DIR") + "/quickshell/clip-open"
-    readonly property string _pictures: Quickshell.env("HOME") + "/Pictures"
+    readonly property string _openDir: Paths.runtime + "/clip-open"
+    readonly property string _pictures: Paths.home + "/Pictures"
 
     function imageCommand(item, action) {
         let src   = item.key ? item.image : `${root._openDir}/${item.id}.${item.ext}`

@@ -4,7 +4,6 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.core
-import qs.services.ui
 
 /**
  * UpdateService — pending pacman/AUR updates, package search, and the paru jobs the launcher's packages tab runs.
@@ -46,8 +45,7 @@ Singleton {
     property string _aurError:   ""
 
     readonly property int    checkEveryMs: 60 * 60 * 1000
-    readonly property string _home:        Quickshell.env("HOME")
-    readonly property string _checkedPath: root._home + "/.local/state/quickshell/updates-checked"
+    readonly property string _checkedPath: Paths.state + "/updates-checked"
 
     Timer {
         interval:    root.checkEveryMs
@@ -343,11 +341,13 @@ Singleton {
     property int    jobExit:     0
 
     signal jobFinished(bool ok)
+    // Once per job that ran (not a start failure, not a reattach to one already reported): ServiceNotices shows it.
+    signal jobReported(bool ok)
 
-    readonly property string _runDir:   (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/quickshell/update"
+    readonly property string _runDir:   Paths.runtime + "/update"
     readonly property string _fifo:     root._runDir + "/password"
     readonly property string _jobFile:  root._runDir + "/job.json"
-    readonly property string _logDir:   root._home + "/.local/state/quickshell/updates"
+    readonly property string _logDir:   Paths.state + "/updates"
     property var    _job:      null // { unit, log, title, notified }
     property string _password: ""
     property var    _args:     []
@@ -386,7 +386,7 @@ Singleton {
             if (code !== 0) return root._fail("couldn't prepare the job")
             jobFile.setText(JSON.stringify(root._job))
             launchProc.command = ["systemd-run", "--user", "--collect", "--quiet", "--unit=" + root._job.unit,
-                                  "--working-directory=" + root._home, "--",
+                                  "--working-directory=" + Paths.home, "--",
                                   Quickshell.shellPath("scripts/update_job.sh"), root._job.log, root._fifo].concat(root._args)
             launchProc.running = true
         }
@@ -527,10 +527,7 @@ Singleton {
         root._job = Object.assign({}, root._job, { notified: true })
         jobFile.setText(JSON.stringify(root._job))
         let ok = root.jobState === "done"
-        NotificationService.notify({ source: "Updates", icon: Assets.packageIcon,
-                                     title: ok ? root.jobTitle + ": done" : root.jobTitle + ": failed",
-                                     body: ok ? "" : root.jobLog.slice(-3).join("\n"),
-                                     onClick: () => root.requestOpen() })
+        root.jobReported(ok)
         root.jobFinished(ok)
     }
 

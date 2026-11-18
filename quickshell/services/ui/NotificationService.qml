@@ -36,7 +36,7 @@ Item {
 
     // --- UNREAD ---
     // Unread = history messages newer than the last time the center was open. That time is kept across reloads.
-    readonly property string _seenPath: _homeDir + "/.local/state/quickshell/notifications-seen"
+    readonly property string _seenPath: Paths.state + "/notifications-seen"
     property real lastSeen: 0
 
     function _recountUnread() {
@@ -69,8 +69,6 @@ Item {
     property ListModel historyList:   ListModel {}
     property bool      centerVisible: false
     property int       unreadCount:   0
-    property string    _homeDir:      Quickshell.env("HOME") || ""
-
     // Live D-Bus notifications by id: { n, ruleAction }
     property var _live:        ({})
     // Popup timers by appName: { timer, remaining, startedAt }
@@ -103,7 +101,7 @@ Item {
     }
 
     // --- PERSISTENCE ---
-    property string _historyPath: _homeDir + "/.local/share/quickshell/notifications.json"
+    property string _historyPath: Paths.share + "/notifications.json"
 
     // The history file is only opened once its folder exists, so it loads exactly once.
     property bool _historyReady: false
@@ -111,7 +109,7 @@ Item {
 
     Process {
         id:      mkdirProcess
-        command: ["mkdir", "-p", root._homeDir + "/.local/share/quickshell", root._homeDir + "/.local/state/quickshell"]
+        command: ["mkdir", "-p", Paths.share, Paths.state]
         onExited: root._historyReady = true
     }
 
@@ -248,7 +246,7 @@ Item {
                 && !n.image.startsWith("image://qsimage")
                 && (n.image.startsWith("/") || n.image.startsWith("file://"))
                 && n.image.match(/\.(jpg|jpeg|png|gif|webp|svg|ppm)$/i)
-                && (root._homeDir === "" || n.image.startsWith(root._homeDir) || n.image.startsWith("file://" + root._homeDir))) {
+                && (Paths.home === "" || n.image.startsWith(Paths.home) || n.image.startsWith("file://" + Paths.home))) {
             previewImage = n.image;
         }
 
@@ -257,7 +255,7 @@ Item {
             let bodyStr = String(n.body);
             let match   = bodyStr.match(/"(\/[^"]+\.(?:jpg|jpeg|png|gif|webp|svg|ppm))"/i)
                        || bodyStr.match(/(?:^|\s)(\/[^\s"]+\.(?:jpg|jpeg|png|gif|webp|svg|ppm))/i);
-            if (match && (root._homeDir === "" || match[1].startsWith(root._homeDir + "/")))
+            if (match && (Paths.home === "" || match[1].startsWith(Paths.home + "/")))
                 previewImage = match[1];
         }
 
@@ -268,7 +266,7 @@ Item {
                 hintPath = hintPath.replace(/\s+\(\d+\s+bytes\)\s*$/, "");
                 if (!hintPath.startsWith("image://qsimage")
                         && (hintPath.startsWith("/") || hintPath.startsWith("file://"))
-                        && (root._homeDir === "" || hintPath.startsWith(root._homeDir) || hintPath.startsWith("file://" + root._homeDir))) {
+                        && (Paths.home === "" || hintPath.startsWith(Paths.home) || hintPath.startsWith("file://" + Paths.home))) {
                     previewImage = hintPath;
                 }
             }
@@ -705,16 +703,6 @@ Item {
     // The path is always passed as an argument, never spliced into a shell string.
     function isImage(path) {
         return /\.(png|jpe?g|gif|webp|svg)$/i.test(path);
-    }
-
-    function copyPath(path) {
-        Quickshell.execDetached(["wl-copy", "--", path]);
-    }
-
-    function copyImage(path) {
-        let ext  = (path.match(/\.(\w+)$/)?.[1] ?? "png").toLowerCase();
-        let mime = ext === "jpg" ? "jpeg" : ext === "svg" ? "svg+xml" : ext;
-        Quickshell.execDetached(["sh", "-c", 'wl-copy --type "image/$2" < "$1"', "sh", path, mime]);
     }
 
     function openFolder(path) {

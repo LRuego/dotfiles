@@ -9,8 +9,7 @@ Item {
     id: root
 
     property var    events:      []
-    property string _homeDir:    Quickshell.env("HOME") || ""
-    property string _cacheDir:   _homeDir + "/.local/share/quickshell"
+    property string _cacheDir:   Paths.share
     property string _cacheFile:  _cacheDir + "/holidays.ics"
     property string _scriptPath: Qt.resolvedUrl("../../scripts/fetch_holidays.sh").toString().replace("file://", "")
     property string _calUrl:     UserConfig.holidayCalendarUrl

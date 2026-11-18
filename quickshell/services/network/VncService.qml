@@ -5,15 +5,14 @@ import Quickshell
 import Quickshell.Io
 import qs.core
 import qs.services.system
-import qs.services.ui
 
 // wayvnc.service: running state, connected clients (live from `wayvncctl event-receive`) and the capture setting.
 Item {
     id: root
 
     readonly property string serviceName: "wayvnc.service"
-    readonly property string configPath:  Quickshell.env("HOME") + "/.config/wayvnc/config"
-    readonly property string capturePath: Quickshell.env("HOME") + "/.local/state/wayvnc/capture.env"
+    readonly property string configPath:  Paths.home + "/.config/wayvnc/config"
+    readonly property string capturePath: Paths.home + "/.local/state/wayvnc/capture.env"
 
     // --- STATE ---
     property bool   active:        false
@@ -23,6 +22,12 @@ Item {
     property string address:       ""      // from the wayvnc config
     property string port:          "5900"
     readonly property string endpoint: root.address ? `${root.address}:${root.port}` : ""
+
+    signal addressCopied(string endpoint)
+    signal viewerConnected(string who)
+    signal viewerDisconnected()
+    signal commandFailed(string command, string error)
+    signal captureSaveFailed()
 
     // A client's Tailscale peer ({ name, os, ... }), when its address is one; else null.
     function peerFor(address) {
@@ -44,9 +49,8 @@ Item {
 
     function copyAddress() {
         if (!root.endpoint) return
-        UtilService.copyToClipboard(root.endpoint)
-        NotificationService.notify({ source: "VNC", title: "Address copied", body: root.endpoint, icon: Assets.vnc,
-                                     timeout: 1500, transient: true })
+        CopyService.copyText(root.endpoint)
+        root.addressCopied(root.endpoint)
     }
 
     // "all" or an output name. Saved for the next start; single monitor to single monitor switches live,
@@ -96,12 +100,8 @@ Item {
         let p = ev.params ?? {}
         if (ev.method === "client-connected" || ev.method === "client-disconnected") {
             let who = root.peerFor(p.address)?.name ?? p.address
-            if (ev.method === "client-connected")
-                NotificationService.notify({ source: "VNC", title: "Viewer connected", body: who, icon: Assets.vnc,
-                                             timeout: 3000, transient: true })
-            else
-                NotificationService.notify({ source: "VNC", title: "Viewer disconnected", icon: Assets.vnc,
-                                             timeout: 2000, transient: true })
+            if (ev.method === "client-connected") root.viewerConnected(who)
+            else                                  root.viewerDisconnected()
             clientsProc.running = true
         } else if (ev.method === "wayvnc-startup" || ev.method === "wayvnc-shutdown") {
             if (ev.method === "wayvnc-shutdown") root.clients = []
@@ -114,10 +114,7 @@ Item {
         id: actionProc
         stderr: StdioCollector { id: actionErr }
         onExited: (code) => {
-            if (code !== 0)
-                NotificationService.notify({ source: "VNC", title: "Command failed",
-                                             body: `${command.join(" ")}: ${actionErr.text.trim() || "exit " + code}`,
-                                             icon: Assets.vnc, timeout: 4000, transient: true })
+            if (code !== 0) root.commandFailed(command.join(" "), actionErr.text.trim() || "exit " + code)
             root.refresh()
             Qt.callLater(root._next)
         }
@@ -129,8 +126,7 @@ Item {
         onExited: (code) => {
             captureFile.reload()
             if (code !== 0) {
-                NotificationService.notify({ source: "VNC", title: "Couldn't save the capture setting", icon: Assets.vnc,
-                                             timeout: 4000, transient: true })
+                root.captureSaveFailed()
             } else if (after.length) {
                 root._run(after)
             }

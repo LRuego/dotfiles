@@ -479,7 +479,7 @@ Picker {
             AppIndexService.recordLaunch(root.actionsApp.id)
             break
         case "calc":
-            UtilService.copyToClipboard(row.title)
+            CopyService.copyText(row.title)
             AppIndexService.recordCalc(row.expr, row.title)
             break
         case "fileaction":

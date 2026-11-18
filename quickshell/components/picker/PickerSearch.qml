@@ -129,8 +129,8 @@ Item {
                     anchors.fill: parent
                     hoverEnabled: !!chip.modelData.tip
                     cursorShape:  Qt.PointingHandCursor
-                    onEntered:    globalTooltip.show(chip, chip.modelData.tip)
-                    onExited:     globalTooltip.hide(chip)
+                    onEntered:    TooltipService.show(chip, chip.modelData.tip)
+                    onExited:     TooltipService.hide(chip)
                     onClicked:    root.tabClicked(chip.modelData.key)
                 }
             }

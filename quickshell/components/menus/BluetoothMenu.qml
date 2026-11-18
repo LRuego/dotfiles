@@ -31,6 +31,27 @@ Menu {
         scanTimeout.restart()
     }
 
+    // --- ICON MAPPING ---
+    // bluez hints a freedesktop icon name (e.g. "audio-headset") — map it to our own icon set.
+    function _deviceIcon(device) {
+        let hint = (device && device.icon) ? device.icon : ""
+        if (hint.indexOf("headset") !== -1 || hint.indexOf("headphone") !== -1)
+            return Assets.headphones
+        if (hint.indexOf("audio-card") !== -1 || hint.indexOf("speaker") !== -1)
+            return Assets.speaker
+        if (hint.indexOf("input-mouse") !== -1)
+            return Assets.mouse
+        if (hint.indexOf("input-keyboard") !== -1)
+            return Assets.keyboard
+        if (hint.indexOf("input-gaming") !== -1 || hint.indexOf("joystick") !== -1)
+            return Assets.gamepad
+        if (hint.indexOf("phone") !== -1)
+            return Assets.smartphone
+        if (hint.indexOf("computer") !== -1)
+            return Assets.desktop
+        return Assets.bluetooth
+    }
+
     // A scan runs for a minute; Scan for Devices starts another.
     Timer {
         id:          scanTimeout
@@ -157,7 +178,7 @@ Menu {
                     spacing: 10
 
                     IconLabel {
-                        icon:      BluetoothService.deviceIcon(modelData)
+                        icon:      root._deviceIcon(modelData)
                         iconSize:  20
                         colorize:  true
                         iconColor: deviceItem.active ? ThemeState.accent : Theme.subtext
@@ -265,7 +286,7 @@ Menu {
                     spacing: 10
 
                     IconLabel {
-                        icon:      BluetoothService.deviceIcon(modelData)
+                        icon:      root._deviceIcon(modelData)
                         iconSize:  20
                         colorize:  true
                         iconColor: Theme.subtext

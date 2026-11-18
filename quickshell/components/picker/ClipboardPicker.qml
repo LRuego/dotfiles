@@ -66,8 +66,7 @@ Picker {
     onActivated: (index, shift) => {
         let item = root.items[index]
         if (!item) return
-        let c = ClipboardService.copyCommand(item)
-        root.copy(c.command, c.input, shift)
+        root.copy(ClipboardService.copySpec(item), shift)
     }
 
     // Space (^o) opens the image in feh, e (^e) in satty, s saves it; viewing and editing close the picker.
@@ -265,7 +264,7 @@ Picker {
         let target = root._openTarget
         root.hide()
         if (/^https?:\/\//.test(target)) root.openUrl(target)
-        else Quickshell.execDetached(["xdg-open", target.replace(/^~(?=\/|$)/, Quickshell.env("HOME"))])
+        else Quickshell.execDetached(["xdg-open", target.replace(/^~(?=\/|$)/, Paths.home)])
     }
 
     function openUrl(url) {

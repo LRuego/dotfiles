@@ -3,6 +3,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import qs.services.system
+import qs.core
 
 // The selected file's type, size and date, plus its first lines (text), a listing (folder) or a picture: images draw
 // from the file itself, videos and PDFs from a thumbnail.
@@ -16,9 +17,6 @@ Singleton {
     property string thumb: ""
     readonly property bool   image:  root.type.startsWith("image/") || root.thumb !== ""
     readonly property string source: root.path === "" ? "" : root.fileUrl(root.thumb !== "" ? root.thumb : root.path)
-
-    readonly property string _home: Quickshell.env("HOME")
-
     function preview(target) {
         if (target !== "") return proc.request(target)
         proc.cancel()
@@ -57,8 +55,8 @@ Singleton {
                     '[ -s "$own" ] && t="$own"; fi;; esac; ' +
             'echo "${m%%;*}"; du -h --apparent-size -- "$p" | cut -f1; echo "$d"; echo "$t"; echo ---; ' +
             '[ -f "$p" ] || exit 0; case "$m" in *charset=binary*) ;; *) head -c 4000 -- "$p" | head -n 40;; esac',
-            "sh", path, root._home + "/.cache/thumbnails/large/" + root._thumbName(path),
-            root._home + "/.cache/quickshell/launcher-thumbs/" + root._thumbName(path)]
+            "sh", path, Paths.home + "/.cache/thumbnails/large/" + root._thumbName(path),
+            Paths.cache + "/launcher-thumbs/" + root._thumbName(path)]
         onAnswered: (path, text) => {
             let lines = text.split("\n")
             let cut   = lines.indexOf("---")

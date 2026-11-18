@@ -5,7 +5,6 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
 import qs.core
-import qs.services.ui
 
 Item {
     id: root
@@ -28,6 +27,12 @@ Item {
     readonly property int staleAfterSec: 75
 
     property bool daemonActive: false
+
+    // For ServiceNotices: real daemon starts/stops, launch/fix results, service toggle failures.
+    signal daemonChanged(bool active)
+    signal sequenceFailed(bool fix, string reason)
+    signal sequenceDone(bool fix, int workspace, string warning)
+    signal serviceToggleFailed(string action, string error)
     property var  status:       ({})
 
     // Each part: enabled, state (off|idle|busy|waiting|error), detail, error, next, plus stats.
@@ -52,7 +57,7 @@ Item {
     readonly property bool scriptsBusy:    run.state === "busy" || gem.state === "busy"
 
     // --- LOGS (one file per part, written by the daemon) ---
-    readonly property string logDir: root.status.logDir ?? (Quickshell.env("HOME") + "/.local/state/towersuite/towerd/logs")
+    readonly property string logDir: root.status.logDir ?? (Paths.home + "/.local/state/towersuite/towerd/logs")
     // Part whose log is followed ("" = none). One menu owns it at a time, so two monitors' menus can't fight over it.
     property string logPart:  ""
     property var    _logOwner: null
@@ -162,8 +167,7 @@ Item {
     function _setActive(active) {
         // Only on a real change: the first state after a reload is just learned.
         if (root._statusKnown && active !== root.daemonActive)
-            NotificationService.notify({ source: "The Tower", title: active ? "Service started" : "Service stopped",
-                                         icon: Assets.theTower, timeout: 1500, transient: true })
+            root.daemonChanged(active)
         root.daemonActive = active
         root._statusKnown = true
     }
@@ -333,9 +337,7 @@ Item {
         root._stopSequence()
         root.launching  = false
         root.launchStep = ""
-        let what = root.mode === "fix" ? "Layout fix" : "Launch"
-        NotificationService.notify({ source: "The Tower", title: `${what} failed`, body: reason, icon: Assets.theTower,
-                                     timeout: 4000, transient: true })
+        root.sequenceFailed(root.mode === "fix", reason)
     }
 
     // Fix mode: pulls whatever is open onto the tower workspace; with neither open it falls back to a normal launch.
@@ -489,8 +491,7 @@ Item {
         root.launching  = false
         root.launchStep = ""
         if (root.mode === "launch" && root.rendAddress !== "") HyprlandService.focusWindow(root.rendAddress)
-        NotificationService.notify({ source: "The Tower", title: root.mode === "fix" ? "Layout fixed" : `Ready on workspace ${root.workspace}`,
-                                     body: warning, icon: Assets.theTower, timeout: 2500, transient: true })
+        root.sequenceDone(root.mode === "fix", root.workspace, warning ?? "")
     }
 
     // One group move per fresh client list: the next direction is only tried once a list asked for after the
@@ -680,10 +681,7 @@ Item {
         stderr: StdioCollector { id: toggleErr }
         onExited: (code) => {
             if (code !== 0) {
-                let what = command[2] === "stop" ? "stop" : "start"
-                NotificationService.notify({ source: "The Tower", title: `Couldn't ${what} ${root.serviceName}`,
-                                             body: toggleErr.text.trim() || "exit " + code, icon: Assets.theTower,
-                                             timeout: 4000, transient: true })
+                root.serviceToggleFailed(command[2] === "stop" ? "stop" : "start", toggleErr.text.trim() || "exit " + code)
             }
             statusProcess.running = true
         }

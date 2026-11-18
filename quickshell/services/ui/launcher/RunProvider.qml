@@ -86,9 +86,6 @@ Singleton {
     // For a word starting with `~` or `/`: what it could complete to, folders ending in /.
     property var    paths:    []
     property string pathsFor: ""
-
-    readonly property string _home: Quickshell.env("HOME")
-
     function isPathWord(w) {
         return w.startsWith("~") || w.startsWith("/")
     }
@@ -106,12 +103,12 @@ Singleton {
         delay: 40
         command: word => ["sh", "-c",
             'for f in "$1"*; do [ -e "$f" ] || continue; if [ -d "$f" ]; then printf "%s/\\n" "$f"; else printf "%s\\n" "$f"; fi; done | head -n 40',
-            "sh", word === "~" ? root._home + "/" : word.replace(/^~(?=\/)/, root._home)]
+            "sh", word === "~" ? Paths.home + "/" : word.replace(/^~(?=\/)/, Paths.home)]
         onAnswered: (word, text) => {
             let tilde = word.startsWith("~")
             root.paths = text.split("\n")
                 .filter(l => l !== "" && !/\/\.\.?\/?$/.test(l))
-                .map(l => tilde && l.startsWith(root._home + "/") ? "~" + l.slice(root._home.length) : l)
+                .map(l => tilde && l.startsWith(Paths.home + "/") ? "~" + l.slice(Paths.home.length) : l)
             root.pathsFor = word
         }
     }

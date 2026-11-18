@@ -3,8 +3,6 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import qs.core
-import qs.services.ui
 
 Item {
     id: root
@@ -15,6 +13,10 @@ Item {
     property bool transitioning: false
 
     readonly property bool active: transitioning ? targetActive : connected
+
+    signal loginNeeded(string url)
+    signal switchFailed(bool connecting, string message)
+    signal switchTimedOut()
 
     // --- DATA ---
     property var peers: []
@@ -101,20 +103,15 @@ Item {
                 let url = line.match(/https:\/\/login\.tailscale\.com\/\S+/)
                 if (url && root._loginUrl === "") {
                     root._loginUrl = url[0]
-                    let link = url[0]
-                    NotificationService.notify({ source: "Tailscale", title: "Login needed", body: "Click to open " + link,
-                                                 icon: Assets.tailscaleIcon, timeout: 15000,
-                                                 onClick: () => Qt.openUrlExternally(link) })
+                    root.loginNeeded(url[0])
                 }
             }
         }
         onExited: (code) => {
             watchdog.stop()
             if (code !== 0 && root._loginUrl === "") {
-                let what = command[4] === "up" ? "connect" : "disconnect"
-                let msg  = root._output.trim().split("\n").slice(-2).join(" ") || `exit ${code}`
-                NotificationService.notify({ source: "Tailscale", title: `Couldn't ${what}`, body: msg,
-                                             icon: Assets.tailscaleIcon, timeout: 5000, transient: true })
+                let msg = root._output.trim().split("\n").slice(-2).join(" ") || `exit ${code}`
+                root.switchFailed(command[4] === "up", msg)
             }
             root._finish()
         }
@@ -125,9 +122,7 @@ Item {
         id:       watchdog
         interval: 10000
         onTriggered: {
-            if (root._loginUrl === "")
-                NotificationService.notify({ source: "Tailscale", title: "No answer", body: "tailscale didn't respond within 10 s",
-                                             icon: Assets.tailscaleIcon, timeout: 5000, transient: true })
+            if (root._loginUrl === "") root.switchTimedOut()
             switchProc.running = false
         }
     }

@@ -50,11 +50,11 @@ Singleton {
 
     // --- ACTIONS ---
     function copyPath(path) {
-        UtilService.copyToClipboard(path)
+        CopyService.copyText(path)
     }
 
     function copyFile(path) {
-        Quickshell.execDetached(["sh", "-c", 'printf "%s\\n" "$1" | wl-copy --type text/uri-list', "sh", FilePreviewProvider.fileUrl(path)])
+        CopyService.copyUris([FilePreviewProvider.fileUrl(path)])
     }
 
     function showInYazi(path) {

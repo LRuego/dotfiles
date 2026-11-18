@@ -3,7 +3,6 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import qs.services.ui
 
 Item {
     id: root
@@ -12,6 +11,14 @@ Item {
     property var storageDevices: []
     // Disks with an eject in progress: name → true
     property var ejecting: ({})
+
+    // One per thing the user does (ServiceNotices shows them): device { key, name }, drive { name, port, label, size }.
+    signal deviceConnected(var device)
+    signal deviceDisconnected(var device)
+    signal storageConnected(var drive)
+    signal storageUnplugged(var drive) // removed without ejecting
+    signal ejectStarted(string label)
+    signal ejectFinished(string label, bool ok, string error)
 
     // The first query of each kind only records the starting state, so boot doesn't notify every device.
     property bool _usbReady:     false
@@ -32,7 +39,7 @@ Item {
         onTriggered: {
             for (let d of root._pendingAdds)
                 if (!root._storagePorts[d.key] && root.peripherals.some(p => p.key === d.key))
-                    NotificationService.notify({ source: "USB", title: "Hardware connected", body: d.name + " (port " + d.key + ")", icon: "dialog-information", transient: true })
+                    root.deviceConnected(d)
             root._pendingAdds = []
         }
     }
@@ -106,7 +113,7 @@ Item {
                         if (newKeys.includes(d.key)) continue
                         let quiet = root._storagePorts[d.key] || root._expected(d.key)
                         delete root._storagePorts[d.key]
-                        if (!quiet) NotificationService.notify({ source: "USB", title: "Hardware disconnected", body: d.name + " (port " + d.key + ")", icon: "dialog-warning", transient: true })
+                        if (!quiet) root.deviceDisconnected(d)
                     }
                 }
 
@@ -164,10 +171,10 @@ Item {
                     let newNames = drives.map(d => d.name)
                     for (let d of drives)
                         if (!oldNames.includes(d.name))
-                            NotificationService.notify({ source: "USB", title: "Storage connected", body: d.label + " (" + d.size + ")" + (d.port ? " · port " + d.port : ""), icon: "drive-removable-media", transient: true })
+                            root.storageConnected(d)
                     for (let d of root.storageDevices)
                         if (!newNames.includes(d.name) && !root._expected(d.name))
-                            NotificationService.notify({ source: "USB", title: "Storage removed", body: d.label + " (" + d.size + ") was unplugged without ejecting", icon: "dialog-warning", transient: true })
+                            root.storageUnplugged(d)
                 }
 
                 root.storageDevices = drives
@@ -221,13 +228,13 @@ Item {
             }
 
             function begin() {
-                NotificationService.notify({ source: "USB", title: "Ejecting", body: "Safely unmounting " + job.label + "...", icon: "dialog-information", transient: true })
+                root.ejectStarted(job.label)
                 run(["lsblk", "-J", "-o", "NAME,MOUNTPOINTS", "/dev/" + job.disk])
             }
 
             function stepDone(code, output) {
                 if (code !== 0) {
-                    finish("Couldn't eject " + job.label, output !== "" ? output : "udisksctl failed (exit " + code + ")", "dialog-error")
+                    finish(output !== "" ? output : "udisksctl failed (exit " + code + ")")
                     return
                 }
                 if (job.phase === "list") {
@@ -239,7 +246,7 @@ Item {
                         }
                         for (let n of JSON.parse(output).blockdevices ?? []) walk(n)
                     } catch (e) {
-                        finish("Couldn't eject " + job.label, "Couldn't read the drive's partitions", "dialog-error")
+                        finish("Couldn't read the drive's partitions")
                         return
                     }
                     job.steps = mounted.map(n => ["udisksctl", "unmount", "-b", "/dev/" + n])
@@ -247,7 +254,7 @@ Item {
                     job.phase = "steps"
                 }
                 if (job.steps.length === 0) {
-                    finish("Safe to Remove", job.label + " can now be unplugged.", "dialog-information")
+                    finish("")
                     return
                 }
                 let next = job.steps[0]
@@ -263,8 +270,9 @@ Item {
                 run(next)
             }
 
-            function finish(summary, body, icon) {
-                NotificationService.notify({ source: "USB", title: summary, body: body, icon: icon })
+            // error: "" when the drive can be unplugged
+            function finish(error) {
+                root.ejectFinished(job.label, error === "", error)
                 root._setEjecting(job.disk, false)
                 job.destroy()
             }

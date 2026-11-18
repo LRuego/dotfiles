@@ -10,9 +10,6 @@ Scope {
     id: root
 
     required property var launcher
-
-    readonly property string _home: Quickshell.env("HOME")
-
     // --- ROWS ---
     readonly property var rows: {
         let L = root.launcher
@@ -129,7 +126,7 @@ Scope {
             key:      "file:" + clean,
             kind:     "file",
             title:    clean.slice(cut + 1),
-            subtitle: dir.startsWith(root._home) ? "~" + dir.slice(root._home.length) : dir,
+            subtitle: dir.startsWith(Paths.home) ? "~" + dir.slice(Paths.home.length) : dir,
             glyph:    isDir ? "󰉋" : "󰈔",
             path:     clean,
             dir:      isDir ? clean : dir,

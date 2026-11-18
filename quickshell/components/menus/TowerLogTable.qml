@@ -169,7 +169,7 @@ Column {
         // Follows new lines unless scrolled up to read older ones.
         property bool follow: true
         onMovementEnded:   follow = atYEnd
-        onMovementStarted: globalTooltip.hide(null)
+        onMovementStarted: TooltipService.hide(null)
         onCountChanged:    if (follow) Qt.callLater(() => logList.positionViewAtEnd())
         Component.onCompleted: Qt.callLater(() => logList.positionViewAtEnd())
 
@@ -252,8 +252,8 @@ Column {
                         anchors.fill:    parent
                         hoverEnabled:    true
                         acceptedButtons: Qt.NoButton
-                        onEntered: if (messageText.truncated) globalTooltip.show(messageText, messageText.text)
-                        onExited:  globalTooltip.hide(messageText)
+                        onEntered: if (messageText.truncated) TooltipService.show(messageText, messageText.text)
+                        onExited:  TooltipService.hide(messageText)
                     }
                 }
             }

@@ -20,7 +20,7 @@ Menu {
     readonly property bool scriptPage: root.page === "run" || root.page === "gem"
 
     onOpenChanged: {
-        if (!open) globalTooltip.hide(null)
+        if (!open) TooltipService.hide(null)
         else {
             root.page = "main"
             TheTowerService.refresh()

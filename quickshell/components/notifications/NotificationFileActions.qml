@@ -1,6 +1,7 @@
 // components/notifications/NotificationFileActions.qml
 import QtQuick
 import qs.core
+import qs.services.system
 import qs.services.ui
 
 // Icon-only actions for a notification that carries a received file (Taildrop): copy path, copy image (images
@@ -14,8 +15,8 @@ Row {
     visible: root.path !== ""
 
     readonly property var actions: [
-        { glyph: "󰆏", tip: "Copy path",   run: () => NotificationService.copyPath(root.path),   copies: true },
-        { glyph: "󰋩", tip: "Copy image",  run: () => NotificationService.copyImage(root.path),  copies: true, imageOnly: true },
+        { glyph: "󰆏", tip: "Copy path",   run: () => CopyService.copyText(root.path),          copies: true },
+        { glyph: "󰋩", tip: "Copy image",  run: () => CopyService.copyFile(root.path),          copies: true, imageOnly: true },
         { glyph: "󰝰", tip: "Open folder", run: () => NotificationService.openFolder(root.path), copies: false },
         { glyph: "󰏌", tip: "Open file",   run: () => NotificationService.openFile(root.path),   copies: false }
     ].filter(a => !a.imageOnly || NotificationService.isImage(root.path))
@@ -46,11 +47,11 @@ Row {
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape:  Qt.PointingHandCursor
-                onEntered:    globalTooltip.show(action, action.modelData.tip)
-                onExited:     globalTooltip.hide(action)
+                onEntered:    TooltipService.show(action, action.modelData.tip)
+                onExited:     TooltipService.hide(action)
                 onClicked: {
                     action.modelData.run()
-                    if (action.modelData.copies) globalTooltip.show(action, "Copied")
+                    if (action.modelData.copies) TooltipService.show(action, "Copied")
                 }
             }
         }

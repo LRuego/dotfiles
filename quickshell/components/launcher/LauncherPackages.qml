@@ -408,7 +408,7 @@ Scope {
                       glyph: s === "done" ? "󰄬" : s === "failed" ? "󰅚" : "󰚰",
                       subtitle: s === "starting" ? root._busy("starting")
                               : s === "running" ? (UpdateService.jobProgress || "running…")
-                              : UpdateService.jobProgress + "  ·  log in " + UpdateService.jobLogPath.replace(Quickshell.env("HOME"), "~") }]
+                              : UpdateService.jobProgress + "  ·  log in " + UpdateService.jobLogPath.replace(Paths.home, "~") }]
         }
 
         let q = root.launcher.query.trim()

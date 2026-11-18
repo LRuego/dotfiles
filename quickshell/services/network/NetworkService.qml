@@ -8,7 +8,7 @@ Item {
     id: root
 
     // --- STATE ---
-    property string statusText: "Off"
+    property string connection: "none" // "ethernet" | "wifi" | "none"
     property string ssid: ""
     property int    signal: 0
 
@@ -78,7 +78,7 @@ Item {
     // Signal strength changes don't show up in nmcli monitor, so it's read once a minute while on Wi-Fi.
     Timer {
         interval:         60000
-        running:          root.statusText === "WiFi"
+        running:          root.connection === "wifi"
         repeat:           true
         triggeredOnStart: true
         onTriggered:      if (!signalProc.running) signalProc.running = true
@@ -127,14 +127,14 @@ Item {
         }
 
         if (ethActive) {
-            root.statusText = "Eth"
+            root.connection = "ethernet"
             root.ssid = ethName
             root.signal = 100
         } else if (wifiActive) {
-            root.statusText = "WiFi"
+            root.connection = "wifi"
             root.ssid = wifiName
         } else {
-            root.statusText = "Off"
+            root.connection = "none"
             root.ssid = ""
             root.signal = 0
         }

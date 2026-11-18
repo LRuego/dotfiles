@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.services.system
+import qs.core
 
 // Data for the SUPER+. picker: the emoji, Nerd Font glyph and symbol tables, search, recents and skin tones.
 Item {
@@ -230,12 +231,12 @@ Item {
 
     Process {
         running: true
-        command: ["mkdir", "-p", Quickshell.env("HOME") + "/.local/state/quickshell"]
+        command: ["mkdir", "-p", Paths.state]
     }
 
     FileView {
         id:          stateFile
-        path:        Quickshell.env("HOME") + "/.local/state/quickshell/emoji.json"
+        path:        Paths.state + "/emoji.json"
         printErrors: false
         onLoaded: {
             try {
@@ -258,11 +259,5 @@ Item {
         id:          saveDelay
         interval:    1000
         onTriggered: if (!root._loadFailed) stateFile.setText(JSON.stringify({ usage: root.usage, tones: root.tones }))
-    }
-
-    // --- COPY ---
-    // sensitive: cliphist skips it, so picks don't fill the clipboard history.
-    function copyCommand(text, sensitive) {
-        return ["wl-copy"].concat(sensitive ? ["--sensitive"] : []).concat(["--", text])
     }
 }

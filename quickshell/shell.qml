@@ -39,8 +39,8 @@ ShellRoot {
     ClipboardPicker {}
     EmojiPicker {}
 
-    // Global Components
-    ToolTip { id: globalTooltip }
+    // The shared tooltip (TooltipService)
+    ToolTip {}
 
     Component.onCompleted: {
         // --- GLOBAL HOTKEYS ---
@@ -63,6 +63,7 @@ ShellRoot {
         InputService
         ThemeState
         UsbService
+        ServiceNotices
     }
 
     IpcHandler {
