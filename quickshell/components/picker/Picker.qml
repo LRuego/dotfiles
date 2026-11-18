@@ -20,7 +20,9 @@ PickerWindow {
     property int cellHeight:  52
     property int gridRows:    7
     property int listPadding: 6
-    property int extraHeight: 0  // height of what `below` can add
+    property int extraHeight: 0  // height of what `above` and `below` can add
+    // List mode: the list's height; a picker with rows of mixed heights sets its own.
+    property int listHeight:  Math.min(root.items.length, root.maxRows) * root.rowHeight
     property int resultsMaxHeight: Math.max(root.maxRows * root.rowHeight, root.gridRows * root.cellHeight)
     readonly property int cellWidth: Math.floor((root.panelWidth - 2 - 12) / root.columns)
 
@@ -54,6 +56,7 @@ PickerWindow {
     property string emptyText:         "No matches"
     property bool   password:          false // masks the field
     readonly property alias input: search.input
+    readonly property alias listView: listView
 
     // --- FOOTER ---
     readonly property var leaveHints: !root.navigable ? [["esc", "close"]]
@@ -118,12 +121,27 @@ PickerWindow {
     }
     // New rows under an unchanged selection (index 0 for a new query) don't move the view on their own.
     onItemsChanged: {
+        root._showItems(root.items)
         root._hoverQuietUntil = Date.now() + 250
         if (root.selected >= root.items.length) root.selected = Math.max(0, root.items.length - 1)
         Qt.callLater(() => {
             listView.positionViewAtIndex(root.selected, ListView.Contain)
             gridView.positionViewAtIndex(root.selected, GridView.Contain)
         })
+    }
+
+    // The views' rows; a mostly new list goes through [] first, since ScriptModel's diff of disjoint lists is quadratic.
+    property var _shown: root.items
+    function _showItems(next) {
+        let prev = root._shown ?? []
+        if (prev.length > 0 && next.length > 0) {
+            let key  = root.keyProp
+            let old  = new Set(key ? prev.map(e => e[key]) : prev)
+            let kept = 0
+            for (let e of next) if (old.has(key ? e[key] : e)) kept++
+            if (kept < Math.min(prev.length, next.length) / 2) root._shown = []
+        }
+        root._shown = next
     }
 
     function move(delta) {
@@ -280,7 +298,7 @@ PickerWindow {
         width:  parent.width
         height: (count === 0 ? root.rowHeight
                : root.columns > 1 ? Math.min(Math.ceil(count / root.columns), root.gridRows) * root.cellHeight
-               : Math.min(count, root.maxRows) * root.rowHeight) + root.listPadding * 2
+               : root.listHeight) + root.listPadding * 2
 
         Text {
             visible: parent.count === 0
@@ -299,15 +317,15 @@ PickerWindow {
             visible: root.columns === 1 && count > 0
             y:       root.listPadding
             width:   parent.width
-            height:  Math.min(count, root.maxRows) * root.rowHeight
+            height:  root.listHeight
             clip:    true
-            interactive:     count > root.maxRows
+            interactive:     contentHeight > height
             boundsBehavior:  Flickable.StopAtBounds
             currentIndex:    root.selected
             highlightMoveDuration: 0
             onCurrentIndexChanged: positionViewAtIndex(currentIndex, ListView.Contain)
             model:    ScriptModel {
-                values:     root.columns === 1 ? root.items : []
+                values:     root.columns === 1 ? root._shown : []
                 objectProp: root.keyProp
             }
             delegate: root.listDelegate
@@ -329,7 +347,7 @@ PickerWindow {
             highlightMoveDuration: 0
             onCurrentIndexChanged: positionViewAtIndex(currentIndex, GridView.Contain)
             cacheBuffer: root.cellHeight * 4
-            model:    ScriptModel { values: root.columns > 1 ? root.items : [] }
+            model:    ScriptModel { values: root.columns > 1 ? root._shown : [] }
             delegate: root.gridDelegate
         }
     }

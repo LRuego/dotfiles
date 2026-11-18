@@ -39,7 +39,9 @@ Item {
 
     Text {
         id:             searchGlyph
-        x:              20
+        x:              18
+        width:          24 // glyphs differ in width; a fixed box keeps the field still
+        horizontalAlignment: Text.AlignHCenter
         anchors.verticalCenter: parent.verticalCenter
         text:           root.glyph
         color:          root.active ? ThemeState.accent : Theme.subtext

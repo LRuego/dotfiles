@@ -12,7 +12,7 @@ Item {
     // --- TABLES ---
     // assets/emoji.tsv from scripts/build_emoji.py: emoji, name, keywords, group, five tone variants.
     // assets/glyphs.tsv and symbols.tsv from scripts/build_glyphs.py: char, name, group.
-    // Every item: { char, name, bare (name to match whole), keywords (footer), nameWords, words, group, tones, order }
+    // Every item: { set, char, name, low, bare (name to match whole), keywords (footer), nameWords, group, section, tones, order }
     property var emoji:   []
     property var glyphs:  []
     property var symbols: []
@@ -27,8 +27,12 @@ Item {
         pl: "Powerline", ple: "Powerline Extra", pom: "Pomicons", extra: "Extra", indentation: "Indentation"
     })
 
-    // Glyph sets with their own tab; the rest go under "other".
-    readonly property var mainGlyphGroups: ["md", "fa", "cod", "dev", "oct", "weather", "linux"]
+    // Each set's sections in order; glyph sets without their own section go under "other".
+    readonly property var sectionKeys: ({
+        emoji:   ["smileys", "people", "animals", "food", "travel", "activities", "objects", "symbols", "flags"],
+        symbols: ["arrows", "math", "punct", "greek", "super", "currency", "box", "shapes"],
+        glyphs:  ["md", "fa", "cod", "dev", "oct", "weather", "linux", "other"]
+    })
 
     function _codePoint(c) {
         return "U+" + c.codePointAt(0).toString(16).toUpperCase().padStart(4, "0")
@@ -38,15 +42,24 @@ Item {
         return text.split("\n").filter(l => l !== "").map(l => l.split("\t"))
     }
 
+    // Loads a table: items, its search index and its sections, all built once.
+    function _load(set, items, words) {
+        root._index[set] = root._buildIndex(items, words)
+        root._sections[set] = root.sectionKeys[set].map(k => ({ key: k, items: items.filter(e => e.section === k) }))
+        root[set] = items
+    }
+
     FileView {
         path:        Quickshell.shellPath("assets/emoji.tsv")
         printErrors: false
         onLoaded: {
-            root.emoji = root._rows(text()).map((f, i) => {
+            let words = []
+            root._load("emoji", root._rows(text()).map((f, i) => {
                 let nameWords = f[1].toLowerCase().split(/[\s:,]+/)
-                return { set: "emoji", char: f[0], name: f[1], low: f[1].toLowerCase(), bare: f[1].toLowerCase(), keywords: f[2], nameWords: nameWords,
-                         words: nameWords.concat(f[2].split(" ")), group: f[3], tones: f[4] ? f[4].split(",") : [], order: i }
-            })
+                words.push(nameWords.concat(f[2].split(" ")))
+                return { set: "emoji", char: f[0], name: f[1], low: f[1].toLowerCase(), bare: f[1].toLowerCase(), keywords: f[2],
+                         nameWords: nameWords, group: f[3], section: f[3], tones: f[4] ? f[4].split(",") : [], order: i }
+            }), words)
         }
     }
 
@@ -55,13 +68,16 @@ Item {
         path:        Quickshell.shellPath("assets/glyphs.tsv")
         printErrors: false
         onLoaded: {
-            root.glyphs = root._rows(text()).map((f, i) => {
-                let words = f[1].toLowerCase().split(/[-_\s]+/)
-                return { char: f[0], name: f[1], low: f[1].toLowerCase(),
+            let main  = root.sectionKeys.glyphs
+            let words = []
+            root._load("glyphs", root._rows(text()).map((f, i) => {
+                let w = f[1].toLowerCase().split(/[-_\s]+/)
+                words.push(w)
+                return { set: "glyphs", char: f[0], name: f[1], low: f[1].toLowerCase(),
                          bare: f[1].slice(f[1].indexOf("-") + 1).replace(/_/g, " ").toLowerCase(),
                          keywords: root._codePoint(f[0]) + " · " + (root.packNames[f[2]] ?? f[2]),
-                         nameWords: words, words: words, group: f[2], tones: [], order: i }
-            })
+                         nameWords: w, group: f[2], section: main.includes(f[2]) ? f[2] : "other", tones: [], order: i }
+            }), words)
         }
     }
 
@@ -69,49 +85,100 @@ Item {
         path:        Quickshell.shellPath("assets/symbols.tsv")
         printErrors: false
         onLoaded: {
-            root.symbols = root._rows(text()).map((f, i) => {
-                let words = f[1].toLowerCase().split(/[\s-]+/)
-                return { char: f[0], name: f[1], low: f[1].toLowerCase(), bare: f[1].toLowerCase(), keywords: root._codePoint(f[0]) + " · " + f[2],
-                         nameWords: words, words: words, group: f[2], tones: [], order: i }
-            })
+            let words = []
+            root._load("symbols", root._rows(text()).map((f, i) => {
+                let w = f[1].toLowerCase().split(/[\s-]+/)
+                words.push(w)
+                return { set: "symbols", char: f[0], name: f[1], low: f[1].toLowerCase(), bare: f[1].toLowerCase(),
+                         keywords: root._codePoint(f[0]) + " · " + f[2], nameWords: w, group: f[2], section: f[2],
+                         tones: [], order: i }
+            }), words)
         }
     }
 
-    // --- ITEMS ---
-    // A set's items for a category ("recent", "other" for glyphs, else a group) or a search query.
-    function itemsFor(set, group, query) {
-        let list = root.listFor(set)
-        let q = query.trim().toLowerCase()
-        if (q !== "") return root._search(list, q)
-        if (group === "recent") {
-            let now = Date.now()
-            return list.filter(e => root.usage[e.char])
-                .sort((a, b) => root._score(b, now) - root._score(a, now))
-                .slice(0, 60)
-        }
-        if (group === "other") return list.filter(e => !root.mainGlyphGroups.includes(e.group))
-        return list.filter(e => e.group === group)
+    // --- SECTIONS ---
+    property var _sections: ({})
+
+    // A set's sections ({ key, items }): "recent" (its own recents, if any), then its categories.
+    function sectionsFor(set) {
+        let recent = root.recentFor(set)
+        return (recent.length > 0 ? [{ key: "recent", items: recent }] : []).concat(root._sections[set] ?? [])
     }
+
+    function recentFor(set) {
+        let now = Date.now()
+        return root.listFor(set).filter(e => root.usage[e.char])
+            .sort((a, b) => root._score(b, now) - root._score(a, now))
+            .slice(0, root.recentCount)
+    }
+
+    readonly property int recentCount: 20 // two rows
 
     function hasRecents(set) {
         return root.listFor(set).some(e => root.usage[e.char])
     }
 
-    // Name equal, name start, name word start, keyword start, then name anywhere; recents, then table order inside each.
-    // Every query word must start a word of the name or keywords. Names are lowercased once at load (`low`).
-    function _search(list, q) {
-        let words = q.split(/\s+/).filter(w => w)
-        let now   = Date.now()
-        let hits  = []
-        for (let e of list) {
+    // --- SEARCH ---
+    // Per set, every item's words in one string ("\x01 word word …"), so a word start is one native indexOf scan
+    // instead of a loop over 10k word arrays (~1 ms for the glyphs instead of 15–60 ms). `names` is the same for the
+    // whole lowercased names, for the "name anywhere" fallback.
+    property var _index: ({})
+
+    function _buildIndex(items, words) {
+        let hay = [], names = [], starts = [], nameStarts = [], pos = 0, npos = 0
+        for (let i = 0; i < items.length; i++) {
+            let h = "\x01 " + words[i].join(" ")
+            let n = "\x01" + items[i].low
+            starts.push(pos)
+            nameStarts.push(npos)
+            hay.push(h)
+            names.push(n)
+            pos  += h.length
+            npos += n.length
+        }
+        return { hay: hay.join(""), names: names.join(""), starts: starts, nameStarts: nameStarts }
+    }
+
+    // Item indexes whose segment of `text` contains `needle`, ascending, each once.
+    function _scan(text, starts, needle) {
+        let out = [], item = 0, i = text.indexOf(needle)
+        while (i >= 0) {
+            while (item + 1 < starts.length && starts[item + 1] <= i) item++
+            out.push(item)
+            // The next hit can only count in a later item.
+            i = item + 1 < starts.length ? text.indexOf(needle, starts[item + 1]) : -1
+        }
+        return out
+    }
+
+    // A set's items for a query. Every query word must start a word of the name or keywords, or the whole query be in
+    // the name. Ranked: name equal, name start, a name word start, a keyword start, then name anywhere; recents, then
+    // table order inside each.
+    function search(set, query) {
+        let q    = query.trim().toLowerCase()
+        let list = root.listFor(set)
+        let idx  = root._index[set]
+        if (q === "" || !idx) return []
+        let words = q.split(/\s+/)
+        let hit   = null
+        for (let w of words) {
+            let found = new Set(root._scan(idx.hay, idx.starts, " " + w))
+            hit = hit ? new Set([...hit].filter(i => found.has(i))) : found
+            if (hit.size === 0) break
+        }
+        for (let i of root._scan(idx.names, idx.nameStarts, q)) hit.add(i)
+
+        let now  = Date.now()
+        let hits = []
+        for (let i of hit) {
+            let e    = list[i]
             let name = e.low
-            if (!words.every(w => e.words.some(x => x.startsWith(w))) && !name.includes(q)) continue
             let tier = name === q || e.bare === q ? 0
                      : name.startsWith(q) || e.bare.startsWith(q) ? 1
                      : e.nameWords.some(x => x.startsWith(words[0])) ? 2
-                     : e.words.some(x => x.startsWith(words[0])) ? 3
+                     : idx.hay.indexOf(" " + words[0], idx.starts[i]) < (idx.starts[i + 1] ?? idx.hay.length) ? 3
                      : 4
-            hits.push({ e: e, tier: tier, score: root._score(e, now) })
+            hits.push({ e: e, tier: tier, score: root.usage[e.char] ? root._score(e, now) : 0 })
         }
         return hits.sort((a, b) => a.tier - b.tier || b.score - a.score || a.e.order - b.e.order).map(h => h.e)
     }

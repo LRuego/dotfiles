@@ -22,9 +22,9 @@ hypremoji.
   mask, 110 ms fade/scale, `ClickAway` so clicking outside closes it without swallowing that click) with the panel column and the preview card on
   the right (`previewVisible`, `previewTitle`, `previewInfo`, `previewBody`). `panelMaxWidth` sets the window's width
   for a panel that changes width (the launcher's packages tab), so the surface never resizes.
-- `PickerSearch.qml`: glyph, text field and tab chips (`emoji: true` draws a chip with Noto Color Emoji, `glyph: true`
-  a one-character chip, `icon` an SVG, `tip` a hover tooltip), plus optional set chips left of the tabs (`sets`, the
-  emoji picker's emoji/glyphs/symbols). `password: true` masks the field with ●.
+- `PickerSearch.qml`: glyph (in a fixed 24 px box, so the field doesn't move when it changes), text field and tab chips (`emoji: true` draws a chip with Noto Color Emoji, `glyph: true`
+  a one-character chip, `icon` an SVG, `tip` a hover tooltip), plus optional set chips left of the tabs
+  (`sets`). `password: true` masks the field with ●.
 - `PickerFooter.qml`: key hints, plus a left text (the emoji picker's name bar). `PickerRule.qml`: the 1 px divider.
 - `ClipboardPicker.qml` + `services/ui/ClipboardService.qml` (cliphist, thumbnails, pins, preview, copy and delete
   commands): clipboard picker, namespace `quickshell-clipboard`.
@@ -91,28 +91,36 @@ Tabs **text · images · pinned** (`Ctrl+Tab`, `Alt+1/2/3`, or click). `SUPER+V`
   CLDR's English annotations (keywords), only what `NotoColorEmoji.ttf` can draw (its cmap and GSUB ligatures), skin
   tones folded under their base. 1914 emoji, 313 with tones (Unicode 17, noto-fonts-emoji 2.051). Rerun after a font
   or Unicode update; nothing is downloaded at runtime.
-- Grid of 10 columns, 7 rows visible, drawn with `Noto Color Emoji`. The footer shows the selected emoji's name and
-  keywords.
-- Tabs are categories (🕘 recent, smileys, people, animals, food, travel, activities, objects, symbols, flags). It opens
-  on recent once anything was used, else smileys. Typing searches every category (no chip is current then): name
-  equal, name start, a name word start, a keyword start, then name anywhere; every query word must start a word of the
-  name or keywords. Recent use breaks ties. Picking a category clears the query.
+- Tabs are the sets: **emoji · symbols · glyphs** (`[` / `]`, `Alt+1/2/3`, or the chips on the right). Each set is
+  one scrolling grid (10 columns, about 7 rows visible, emoji drawn with `Noto Color Emoji`) with a header per category,
+  so the categories are sections, not filters: Recent (the set's 20 most used, when it has any), then the categories.
+- The strip under the search row lists the set's categories (🕘 recent, smileys, people, animals, food, travel,
+  activities, objects, symbols, flags for emoji). It lights the section at the top of the list as you scroll; a click
+  (or `H` / `L`) jumps to a section and puts it at the top. `j` / `k` run across section boundaries.
+- The list is `Picker`'s list mode with rows of cells and header rows (`listHeight` set from their heights); the
+  picker keeps its own cell cursor, and the base's `selected` follows it as the cell's row. Browse layouts are built
+  once per set and rebuilt only when recents change.
+- Search covers the current set; the query stays when you switch sets. Hits stay under their category headers, and a
+  category comes where its best hit ranks, so the best match is first: name equal, name start, a name word start, a
+  keyword start, then name anywhere; every query word must start a word of the name or keywords. Recent use breaks
+  ties. Each set's words are one string scanned with `indexOf` (~1 ms for the 10,610 glyphs; looping over word arrays
+  took 15–60 ms, and `fzf --filter` 5–16 ms for the process alone). A strip chip clears the query.
+- The footer shows the selected item's name and keywords.
 - `t` on an emoji with skin tones lists the base and its five tones; `Enter` there picks one and remembers it for
   that emoji (the grid then shows it); `Esc`/`t` goes back.
-- Sets: **emoji · glyphs · symbols** (`[` / `]`, or the chips left of the tabs). It always opens on emoji; each set
-  keeps its category while the picker is open. Search covers the current set only.
+- It always opens on emoji at the top; each set keeps its place while the picker is open.
 - Glyphs: every Nerd Font icon in JetBrainsMono Nerd Font (10,610), from `assets/glyphs.tsv`
-  (`scripts/build_glyphs.py`). Tabs are the icon sets (md, fa, cod, dev, oct, weather, linux, other for the small
+  (`scripts/build_glyphs.py`). Sections are the icon sets (md, fa, cod, dev, oct, weather, linux, other for the small
   ones). Search matches the name with or without its prefix (`clipboard` finds `md-clipboard`). The footer shows the
   name, code point and set; `y` copies the name instead of the glyph (no paste, kept in cliphist).
 - Symbols: 530 Unicode characters the font draws, from `assets/symbols.tsv`: arrows, math, punctuation, Greek,
   superscripts, currency, box drawing, shapes. Search by Unicode name (`degree`, `em dash`).
-- Glyphs and symbols use the same recents as emoji; each set's 󰋚 tab lists its own.
+- Glyphs and symbols use the same recents as emoji; each set's Recent section lists its own.
 - Picking several: `Space` adds the selected item to a row above the footer (from any set, a count shows on the cell),
   `Backspace` drops the last, `Esc` clears the row. `Enter` then pastes the whole row and records each item.
 - Emoji, glyphs and symbols are copied with `wl-copy --sensitive`, so cliphist doesn't store them (it skips anything with
   `CLIPBOARD_STATE=sensitive`); the picker's own recents are the emoji history.
-- Recents: last 20 uses per emoji, score Σ 0.5^(age in days / 7) like the launcher's apps, 60 shown. Saved with the
+- Recents: last 20 uses per emoji, score Σ 0.5^(age in days / 7) like the launcher's apps, 20 shown. Saved with the
   tones to `~/.local/state/quickshell/emoji.json`. `d` (or `Ctrl+H`) forgets one.
 
 ## Keys
@@ -126,10 +134,10 @@ the filter. The arrows, `Enter` and the `Ctrl`/`Alt` keys work in both.
 | `j` `k` (`↓` `↑`, `Ctrl+J/K`, `Ctrl+N/P`) | move (a row in the grid) | move a row |
 | `h` `l` (`←` `→`) | move in the images grid; text: `l` focus the preview, `h` back to the list | move |
 | `g` / `G` | first / last | first / last |
-| `H` / `L` (`Alt+H` / `Alt+L` in search too, `Ctrl+Shift+Tab` / `Ctrl+Tab`) | previous / next tab | previous / next category |
-| `[` / `]` | | previous / next set (emoji, glyphs, symbols) |
+| `H` / `L` (`Alt+H` / `Alt+L` in search too, `Ctrl+Shift+Tab` / `Ctrl+Tab`) | previous / next tab | previous / next section |
+| `[` / `]` | | previous / next set (emoji, symbols, glyphs) |
 | `Enter` / `Shift+Enter` | copy only / paste | paste / copy only |
-| `Alt+1/2/3` | text / images / pinned | `Alt+1…9`, `Alt+0`: category (recent … symbols, flags) |
+| `Alt+1/2/3` | text / images / pinned | emoji / symbols / glyphs |
 | `Ctrl+1…9` | copy that item | paste that emoji |
 | `p` (`Ctrl+S`) | pin / unpin | |
 | `d`, `x`, `Delete` (`Ctrl+H`) | delete (unpin on pinned) | `d`: forget a recent one |
