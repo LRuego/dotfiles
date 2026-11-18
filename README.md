@@ -12,6 +12,7 @@ Personal configuration files for my Arch Linux workstation.
 *   **File Manager:** Yazi, with Nemo as an optional GUI
 *   **Shell/UI:** Quickshell (Bar, Menus, Notifications)
 *   **Theme:** Customized [Tokyo Night](https://github.com/folke/tokyonight.nvim)
+*   **Icons:** [Phosphor](https://phosphoricons.com) (Fill, a few Regular), listed in `quickshell/assets/icons/icons.tsv` and built by `quickshell/scripts/build_icons.py`
 
 ## Key Features
 
@@ -23,9 +24,16 @@ Built with a custom QML-based shell for high-performance and deep system integra
 
 ### 🔎 Launcher
 *   **Spotlight-style search:** `SUPER+SPACE` opens a centered launcher on the focused monitor. Apps are matched with `fzf` and ranked by how often and how recently you use them; pinned apps lead the empty view.
-*   **Running apps:** Enter focuses an app's existing window; Shift+Enter starts a new one.
-*   **More than apps:** typing a number runs `qalc` (math, units, currency) and `!yt`/`!aw`/… bangs search the web. `Ctrl+Tab` switches to the **run** tab (shell commands, with history) and the **files** tab (`fd` under home). Details in `quickshell/components/launcher/README.md`.
-*   **Clipboard and emoji:** `SUPER+V` lists the cliphist history (text, an image grid, pins), `SUPER+.` a Noto Color Emoji grid with search, categories and skin tones, plus Nerd Font glyph and Unicode symbol sets and picking several at once. Both open in hjkl navigation (`Tab` to search); an emoji pastes into the window you were in, a clipboard entry copies (`Shift+Enter` pastes). Details in `quickshell/components/picker/README.md`.
+*   **Running apps and windows:** Enter focuses an app's existing window; Shift+Enter starts a new one. An app with several windows lists them, and open windows whose title matches the query come after the apps.
+*   **More than apps:** typing a number runs `qalc` (math, units, currency) and `!yt`/`!aw`/… bangs search the web. `Ctrl+Tab` (or `Alt+1…4`) switches between the **apps**, **run** (shell commands, with history and Tab completion), **files** (`fd` under home, with a preview card) and **packages** tabs.
+*   **Packages:** pending updates and a search of the official repos and the AUR in one table. Updates, installs and removes run as background `paru` jobs with the sudo password typed in the launcher, and AUR packages are reviewed first, along with the AUR dependencies they pull in (PKGBUILD diff since the last approval, flagged lines). Details in `quickshell/components/launcher/README.md`.
+*   **Clipboard and emoji:** `SUPER+V` lists the cliphist history (text, an image grid, pins), `SUPER+.` emoji, Unicode symbol and Nerd Font glyph tabs, each one scrolling grid with category sections, plus search, skin tones and picking several at once. Both open in hjkl navigation (`Tab` to search); an emoji pastes into the window you were in, a clipboard entry copies (`Shift+Enter` pastes). Details in `quickshell/components/picker/README.md`.
+
+### 🔔 Notifications
+*   **Own notification daemon:** popups (at most five, spec timeouts, critical ones stay) and a notification center with one card per app, newest first; apps that replace a notification (progress, now playing) update it in place.
+*   **History and unread:** history is kept across reloads, and the bell counts messages newer than the center's last open.
+*   **Updates row:** the center's bottom row shows pending updates (official and AUR) and opens the launcher's packages tab.
+*   **Shell notifications:** USB, Tailscale, VNC, The Tower and Taildrop post through the same service, grouped by source; Taildrop files get copy/open buttons. Details in `quickshell/components/notifications/README.md`.
 
 ### 🎮 Gaming Mode Sync
 *   **Automatic Trigger:** Detection of Feral GameMode (`gamemoded`) via `GamemodeService`.
@@ -57,6 +65,7 @@ Built with a custom QML-based shell for high-performance and deep system integra
 
 ## Acknowledgements
 
-*   **Privacy Dots:** The recording detection logic in Quickshell is powered by [privacy-dots](https://github.com/alvaniss/privacy-dots), originally by alibaghernejad.
+*   **Privacy Dots:** Quickshell's mic/camera/screen-share detection started from [privacy-dots](https://github.com/alvaniss/privacy-dots), originally by alibaghernejad; `PrivacyService` now watches PipeWire links and camera device opens itself.
+*   **Phosphor Icons:** UI icons by [Phosphor](https://phosphoricons.com) (MIT).
 * **Taildrop:** A systemd service that automatically receives files via Tailscale and triggers notifications with image previews.
 *   **Tokyo Night:** Theme palette by [folke](https://github.com/folke/tokyonight.nvim).

@@ -106,10 +106,15 @@ paru                            # AUR helper, must be in PATH
 
 ## Hyprland Setup
 
-Add to your `hyprland.conf` for blur support on the notification center:
-```
-layerrule = blur on, match:namespace notifications-center
-layerrule = ignore_alpha 0.5, match:namespace notifications-center
+The notification center's blur is a layer rule in `hypr/hyprland.lua` (the "Quickshell blur" block, next to the
+launcher, picker and popup rules):
+```lua
+hl.layer_rule({
+    name         = "notifications-center-blur",
+    match        = { namespace = "notifications-center" },
+    blur         = true,
+    ignore_alpha = 0.5,
+})
 ```
 
 ## Quickshell's own notifications
