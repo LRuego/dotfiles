@@ -45,7 +45,7 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("hyprpaper")
     hl.exec_cmd("quickshell")
     hl.exec_cmd("wl-clip-persist --clipboard regular")
-    hl.exec_cmd("wl-paste --type text --watch cliphist store")  -- Stores only text data
+    hl.exec_cmd("wl-paste --type text/plain --watch cliphist store") -- Plain text only: "text" also grabs browsers' UTF-16 text/x-moz-url
     hl.exec_cmd("wl-paste --type image --watch cliphist store") -- Stores only image data
 end)
 
