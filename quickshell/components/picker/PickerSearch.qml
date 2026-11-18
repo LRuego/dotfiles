@@ -15,8 +15,6 @@ Item {
     property var    tabs:        [] // { key, label, emoji: draw label with the emoji font, glyph: a one-character label,
                                     //   icon: an SVG drawn instead of the label, tip: named in a tooltip on hover }
     property string currentTab:  ""
-    property var    sets:        [] // { key, label }: drawn left of the tabs with a divider (the emoji picker's sets)
-    property string currentSet:  ""
     property int    textSize:    Theme.fontSizeLarge
     // False: the field ignores typing (keys still reach keyPressed) and the glyph dims; the pickers' navigation mode.
     property bool   active:      true
@@ -27,7 +25,6 @@ Item {
     signal edited(string text)
     signal keyPressed(var event)
     signal tabClicked(string key)
-    signal setClicked(string key)
 
     function focusField() {
         field.text = root.query
@@ -53,7 +50,7 @@ Item {
         id: field
         anchors.left:           searchGlyph.right
         anchors.leftMargin:     14
-        anchors.right:          setStrip.visible ? setStrip.left : tabStrip.left
+        anchors.right:          tabStrip.left
         anchors.rightMargin:    12
         anchors.verticalCenter: parent.verticalCenter
         clip:           true
@@ -84,52 +81,6 @@ Item {
         if (field.text === root.query) return
         field.text           = root.query
         field.cursorPosition = field.text.length
-    }
-
-    Row {
-        id:      setStrip
-        visible: root.sets.length > 0
-        anchors.right:          tabStrip.left
-        anchors.rightMargin:    8
-        anchors.verticalCenter: parent.verticalCenter
-        spacing: 2
-
-        Repeater {
-            model: root.sets
-
-            Rectangle {
-                id: setChip
-                required property var modelData
-                readonly property bool current: modelData.key === root.currentSet
-                width:  setChip.modelData.label.length > 2 ? setText.implicitWidth + 16 : 24 // a word gets a pill, a glyph a circle
-                height: 24
-                radius: 12
-                color:  current ? ThemeState.hover : "transparent"
-
-                Text {
-                    id:               setText
-                    anchors.centerIn: parent
-                    text:             setChip.modelData.label
-                    color:            setChip.current ? Theme.secondary : Theme.subtext
-                    opacity:          setChip.current ? 1 : 0.55
-                    font.family:      Theme.fontFamily
-                    font.pixelSize:   14
-                }
-
-                MouseArea {
-                    anchors.fill: parent
-                    cursorShape:  Qt.PointingHandCursor
-                    onClicked:    root.setClicked(setChip.modelData.key)
-                }
-            }
-        }
-
-        Rectangle {
-            width:  1
-            height: 18
-            anchors.verticalCenter: parent.verticalCenter
-            color:  ThemeState.border
-        }
     }
 
     Row {

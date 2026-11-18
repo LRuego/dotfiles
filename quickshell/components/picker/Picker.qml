@@ -51,8 +51,6 @@ PickerWindow {
     property string searchPlaceholder: ""
     property string navPlaceholder:    "Tab to search" // shown while navigating
     property string currentTab:        root.tab
-    property var    sets:              []
-    property string currentSet:        ""
     property string emptyText:         "No matches"
     property bool   password:          false // masks the field
     readonly property alias input: search.input
@@ -79,7 +77,6 @@ PickerWindow {
 
     signal opening()                         // on show, after the target window is recorded
     signal activated(int index, bool shift)  // Enter / Shift+Enter; Ctrl+1…9 and clicks pass shift false
-    signal setClicked(string key)
 
     // --- OPEN / CLOSE ---
     function show() {
@@ -276,13 +273,10 @@ PickerWindow {
         query:       root.query
         tabs:        root.tabs
         currentTab:  root.currentTab
-        sets:        root.sets
-        currentSet:  root.currentSet
         password:    root.password
         onEdited:     (text) => root.query = text
         onKeyPressed: (event) => root.handleKey(event)
         onTabClicked: (key) => root.setTab(key)
-        onSetClicked: (key) => root.setClicked(key)
     }
 
     PickerRule {}

@@ -184,12 +184,38 @@ Picker {
         root.jumpSection(key)
     }
 
-    // The section at the top of the list, lit on the strip while browsing.
+    // The section at the top of the list, lit on the strip while browsing and pinned above the list. The next header
+    // pushes the pinned one up as it arrives.
     property string topSection: ""
+    property real   _pinOffset: 0
+
     function _spy() {
-        let lv  = root.listView
-        let row = lv.indexAt(10, lv.contentY + 2)
-        root.topSection = root.layout.rows[row]?.section ?? root.layout.rows[0]?.section ?? ""
+        let lv   = root.listView
+        let rows = root.layout.rows
+        let row  = Math.max(0, lv.indexAt(10, lv.contentY + 2))
+        root.topSection = rows[row]?.section ?? ""
+        let next = -1
+        for (let i = row + 1; i < rows.length && next < 0; i++) if (rows[i].head) next = i
+        let item = next >= 0 ? lv.itemAtIndex(next) : null
+        root._pinOffset = item ? Math.min(0, item.y - lv.contentY - root.headHeight) : 0
+    }
+
+    // Created as a property, not a child, so the panel's column doesn't lay it out; it sits on the list, not in it.
+    property Item _pinnedHead: Rectangle {
+        parent:  root.listView
+        z:       2
+        visible: root.topSection !== "" && root.cells.length > 0
+        y:       root._pinOffset
+        width:   root.listView.width
+        height:  root.headHeight
+        clip:    true
+        color:   Theme.base
+
+        EmojiSectionHead {
+            width: parent.width
+            label: root.sectionNames[root.topSection] ?? root.topSection
+            count: root.layout.rows[root.layout.heads[root.topSection]]?.count ?? 0
+        }
     }
 
     Connections {
@@ -468,29 +494,11 @@ Picker {
             width:  root.panelWidth - 2
             height: row.modelData.head ? root.headHeight : root.rowHeight
 
-            Row {
+            EmojiSectionHead {
                 visible: row.modelData.head
-                x:       20
-                anchors.bottom:       parent.bottom
-                anchors.bottomMargin: 6
-                spacing: 8
-
-                Text {
-                    text:               (root.sectionNames[row.modelData.section] ?? row.modelData.section).toUpperCase()
-                    color:              Theme.subtext
-                    opacity:            0.7
-                    font.family:        Theme.fontFamily
-                    font.pixelSize:     Theme.fontSizeTiny
-                    font.letterSpacing: 1.2
-                }
-
-                Text {
-                    text:           row.modelData.count ?? ""
-                    color:          Theme.subtext
-                    opacity:        0.45
-                    font.family:    Theme.fontFamily
-                    font.pixelSize: Theme.fontSizeTiny
-                }
+                width:   parent.width
+                label:   root.sectionNames[row.modelData.section] ?? row.modelData.section
+                count:   row.modelData.count ?? 0
             }
 
             Row {

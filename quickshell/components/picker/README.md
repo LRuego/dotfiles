@@ -23,8 +23,7 @@ hypremoji.
   the right (`previewVisible`, `previewTitle`, `previewInfo`, `previewBody`). `panelMaxWidth` sets the window's width
   for a panel that changes width (the launcher's packages tab), so the surface never resizes.
 - `PickerSearch.qml`: glyph (in a fixed 24 px box, so the field doesn't move when it changes), text field and tab chips (`emoji: true` draws a chip with Noto Color Emoji, `glyph: true`
-  a one-character chip, `icon` an SVG, `tip` a hover tooltip), plus optional set chips left of the tabs
-  (`sets`). `password: true` masks the field with ●.
+  a one-character chip, `icon` an SVG, `tip` a hover tooltip). `password: true` masks the field with ●.
 - `PickerFooter.qml`: key hints, plus a left text (the emoji picker's name bar). `PickerRule.qml`: the 1 px divider.
 - `ClipboardPicker.qml` + `services/ui/ClipboardService.qml` (cliphist, thumbnails, pins, preview, copy and delete
   commands): clipboard picker, namespace `quickshell-clipboard`.
@@ -94,6 +93,7 @@ Tabs **text · images · pinned** (`Ctrl+Tab`, `Alt+1/2/3`, or click). `SUPER+V`
 - Tabs are the sets: **emoji · symbols · glyphs** (`[` / `]`, `Alt+1/2/3`, or the chips on the right). Each set is
   one scrolling grid (10 columns, about 7 rows visible, emoji drawn with `Noto Color Emoji`) with a header per category,
   so the categories are sections, not filters: Recent (the set's 20 most used, when it has any), then the categories.
+  The top section's header stays pinned above the list (`EmojiSectionHead.qml`), and the next one pushes it up.
 - The strip under the search row lists the set's categories (🕘 recent, smileys, people, animals, food, travel,
   activities, objects, symbols, flags for emoji). It lights the section at the top of the list as you scroll; a click
   (or `H` / `L`) jumps to a section and puts it at the top. `j` / `k` run across section boundaries.
