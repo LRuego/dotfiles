@@ -425,7 +425,6 @@ hl.window_rule({
 hl.window_rule({
     name  = "steam-friends",
     match = { class = "^[Ss]team$", title = "^Friends List$" },
-    size  = { "monitor_w*0.2", "monitor_h*1.0" },
     float = false,
     group = "deny",
 })
@@ -453,6 +452,60 @@ hl.window_rule({
     match     = { class = "^[Ww]aydroid(\\..*)?$" },
     workspace = "5 silent",
 })
+
+-- Locked tile widths: tiled windows ignore size rules, so these are resized back after every window change
+local locked_widths = {
+    -- Steam Friends List: 20% of its monitor
+    { class = "^[Ss]team$", title = "^Friends List$", width = function(w) return math.floor(w.monitor.width * 0.2) end },
+    -- The Tower: keep in step with towerWaydroidWidth in quickshell/core/UserConfig.qml (Auto-Run matches at this size)
+    { class = "^waydroid%.", width = function() return 450 end },
+}
+
+local function locked_width(w)
+    for _, l in ipairs(locked_widths) do
+        if w.class:match(l.class) and (not l.title or w.title:match(l.title)) then return l.width(w) end
+    end
+end
+
+local function fix_locked_widths()
+    local tiled = hl.get_windows({ floating = false })
+    local per_ws = {}
+    for _, w in ipairs(tiled) do
+        if w.workspace then per_ws[w.workspace.id] = (per_ws[w.workspace.id] or 0) + 1 end
+    end
+    for _, w in ipairs(tiled) do
+        -- alone on its workspace there is no split to move, so a resize would do nothing
+        local alone  = not w.workspace or per_ws[w.workspace.id] < 2
+        local target = not alone and w.monitor and locked_width(w)
+        local delta  = target and target - w.size.x or 0
+        if delta ~= 0 then
+            local sel = "address:" .. w.address
+            hl.dispatch(hl.dsp.window.resize({ x = delta, y = 0, relative = true, window = sel }))
+            -- dwindle resizes the right-hand window the wrong way, so flip it if it moved away
+            local now = hl.get_window(sel)
+            if now and math.abs(target - now.size.x) > math.abs(delta) then
+                hl.dispatch(hl.dsp.window.resize({ x = -2 * delta, y = 0, relative = true, window = sel }))
+            end
+        end
+    end
+end
+
+-- One pending fix at a time, 300 ms after the change so the retile has settled
+local locked_widths_pending = false
+
+local function queue_fix_locked_widths()
+    if locked_widths_pending then return end
+    locked_widths_pending = true
+    hl.timer(function()
+        locked_widths_pending = false
+        fix_locked_widths()
+    end, { timeout = 300, type = "oneshot" })
+end
+
+for _, ev in ipairs({ "window.open", "window.close", "window.destroy", "window.move_to_workspace", "window.title" }) do
+    hl.on(ev, queue_fix_locked_widths)
+end
+queue_fix_locked_widths()
 
 -- Waydroid-helper
 hl.window_rule({
