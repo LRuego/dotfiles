@@ -290,11 +290,12 @@ Item {
         if (root._waiter && root._clientsSeen > root._waiter.afterSeq) root._checkWaiter()
     }
 
-    // Tiles a window and moves it onto the tower workspace if it opened elsewhere.
+    // Tiles and unmaximizes a window and moves it onto the tower workspace if it opened elsewhere.
     function _place(address) {
         let c = root._byAddress(address)
         if (!c) return
         if (c.floating) HyprlandService.tileWindow(address)
+        if (c.fullscreen === 1) HyprlandService.unmaximizeWindow(address) // Waydroid maximizes itself on app launch
         if (c.workspace.id !== root.workspace) HyprlandService.moveWindowToWorkspace(address, root.workspace)
     }
 
@@ -442,6 +443,9 @@ Item {
 
     function _arrangeTiles() {
         groupRetry.stop()
+        // The game window opens after Waydroid's full UI was placed, so it can still be maximized here.
+        let w = root._findWaydroid()
+        if (w && w.fullscreen === 1) HyprlandService.unmaximizeWindow(w.address)
         root._ungroupWaydroid(() => root._arrangeSplit())
     }
 

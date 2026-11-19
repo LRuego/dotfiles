@@ -119,6 +119,10 @@ Item {
         Hyprland.dispatch(`hl.dsp.window.float({ window = ${root._win(address)}, action = "disable" })`);
     }
 
+    function unmaximizeWindow(address) {
+        Hyprland.dispatch(`hl.dsp.window.fullscreen({ window = ${root._win(address)}, mode = "maximized", action = "unset" })`);
+    }
+
     function toggleGroup(address) {
         Hyprland.dispatch(`hl.dsp.group.toggle({ window = ${root._win(address)} })`);
     }
