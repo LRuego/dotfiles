@@ -444,6 +444,7 @@ hl.window_rule({
     min_size = { 450, 1017 },
     max_size = { 450, 1017 },
     group    = "barred deny",
+    suppress_event = "maximize",
 })
 
 -- Waydroid opens on workspace 5 (full UI "Waydroid" and app windows "waydroid.<package>"), without switching to it
