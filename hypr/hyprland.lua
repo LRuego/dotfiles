@@ -85,12 +85,13 @@ hl.config({
 
 local accentGradient = { colors = { "rgba(7aa2f7ee)", "rgba(c0caf5ee)" }, angle = 45 }
 local inactiveBorder = "rgba(595959aa)"
+local gaps_out       = { top = 15, right = 20, bottom = 20, left = 20 } -- the Tower rail's room adds to one side (below)
 
 -- Refer to https://wiki.hypr.land/Configuring/Basics/Variables/
 hl.config({
     general = {
         gaps_in  = 5,
-        gaps_out = { top = 15, right = 20, bottom = 20, left = 20 },
+        gaps_out = gaps_out,
 
         border_size = 2,
 
@@ -437,21 +438,36 @@ hl.window_rule({
     center = true,
 })
 
--- Waydroid
+-- Waydroid: full UI "Waydroid" and app windows "waydroid.<package>", opened on workspace 5 without switching to it
 hl.window_rule({
-    name     = "waydroid",
-    match    = { class = "^waydroid\\." },
-    min_size = { 450, 1017 },
-    max_size = { 450, 1017 },
-    group    = "barred deny",
+    name           = "waydroid",
+    match          = { class = "^[Ww]aydroid(\\..*)?$" },
+    workspace      = "5 silent",
+    group          = "deny",
     suppress_event = "maximize",
 })
 
--- Waydroid opens on workspace 5 (full UI "Waydroid" and app windows "waydroid.<package>"), without switching to it
+-- The Tower rail (Quickshell): a floating window beside the game, on its screen-edge side, never a tile (a split would
+-- change Waydroid's size, and Android's screen follows it). Opens on a special workspace nobody shows; Quickshell
+-- (TowerRailService.qml) moves it next to the game once the room for it is there (tower_rail_room below) and parks
+-- it there again while the game is dragged.
 hl.window_rule({
-    name      = "waydroid-workspace",
-    match     = { class = "^[Ww]aydroid(\\..*)?$" },
-    workspace = "5 silent",
+    name         = "tower-rail",
+    match        = { class = "^org\\.quickshell$", title = "^Tower Rail$" },
+    float        = true,
+    workspace    = "special:towerrail silent",
+    group        = "deny",
+    border_color = "rgba(00000000) rgba(00000000)", -- Quickshell draws one border around rail and game (TowerFrame.qml)
+    no_shadow    = true,
+    no_blur      = true, -- the rail is transparent while it slides out
+})
+
+-- Waydroid beside the rail: no border of its own either. A tag, so taking it off brings the configured border back.
+hl.window_rule({
+    name         = "tower-tile",
+    match        = { tag = "towertile" },
+    border_color = "rgba(00000000) rgba(00000000)",
+    no_shadow    = true, -- the shadow fills the box behind the border and would hide Quickshell's
 })
 
 -- Locked tile widths: tiled windows ignore size rules, so these are resized back after every window change
@@ -459,7 +475,7 @@ local locked_widths = {
     -- Steam Friends List: 20% of its monitor
     { class = "^[Ss]team$", title = "^Friends List$", width = function(w) return math.floor(w.monitor.width * 0.2) end },
     -- The Tower: keep in step with towerWaydroidWidth in quickshell/core/UserConfig.qml (Auto-Run matches at this size)
-    { class = "^waydroid%.", width = function() return 450 end },
+    { class = "^[Ww]aydroid", width = function() return 450 end },
 }
 
 local function locked_width(w)
@@ -507,6 +523,53 @@ for _, ev in ipairs({ "window.open", "window.close", "window.destroy", "window.m
     hl.on(ev, queue_fix_locked_widths)
 end
 queue_fix_locked_widths()
+
+-- The Tower rail's room: the game's workspace gets a wider outer gap on the rail's side (rail width + one tile seam),
+-- so the floating rail sits there without covering anything. Quickshell calls tower_rail_room(workspace, side, room)
+-- through hyprctl (side "" takes it away); kept in a state file so a reload brings it back. A gap change resizes both
+-- tiles by the split ratio, so the locked widths are fixed again right after.
+local tower_room_file = os.getenv("HOME") .. "/.local/state/quickshell/tower-rail-room"
+local tower_room      = { workspace = nil, side = "", room = 0 }
+
+local function tower_room_gaps(side, room)
+    local g = { top = gaps_out.top, right = gaps_out.right, bottom = gaps_out.bottom, left = gaps_out.left }
+    if side == "left" or side == "right" then g[side] = g[side] + room end
+    return g
+end
+
+local function tower_room_apply(workspace, side, room)
+    if tower_room.workspace and tower_room.workspace ~= workspace then
+        hl.workspace_rule({ workspace = tostring(tower_room.workspace), gaps_out = gaps_out })
+    end
+    if workspace then hl.workspace_rule({ workspace = tostring(workspace), gaps_out = tower_room_gaps(side, room) }) end
+    tower_room = { workspace = workspace, side = side, room = room }
+end
+
+function tower_rail_room(workspace, side, room)
+    workspace = tonumber(workspace)
+    room      = tonumber(room) or 0
+    if side ~= "left" and side ~= "right" then side = "" end
+    local changed = workspace ~= tower_room.workspace or side ~= tower_room.side or room ~= tower_room.room
+    if changed then
+        tower_room_apply(workspace, side, room)
+        local f = io.open(tower_room_file, "w")
+        if f then
+            f:write(string.format("%s %s %d\n", workspace or "", side == "" and "-" or side, room))
+            f:close()
+        end
+        hl.config({ general = { gaps_out = gaps_out } }) -- same value, but it lays the visible workspaces out again
+    end
+    queue_fix_locked_widths()
+end
+
+do
+    local f = io.open(tower_room_file, "r")
+    if f then
+        local workspace, side, room = (f:read("l") or ""):match("^(%d+) (%S+) (%d+)$")
+        f:close()
+        if workspace then tower_room_apply(tonumber(workspace), side == "-" and "" or side, tonumber(room)) end
+    end
+end
 
 -- Waydroid-helper
 hl.window_rule({
