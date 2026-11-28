@@ -1,4 +1,4 @@
-// components/bar/TheTower.qml
+// components/bar/Tower.qml
 import QtQuick
 import Quickshell
 import qs.core
@@ -53,7 +53,7 @@ Module {
 
     MenuSlot {
         id: towerMenu
-        TheTowerMenu {
+        TowerMenu {
             anchorItem: towerModule
         }
     }

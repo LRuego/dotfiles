@@ -103,17 +103,17 @@ Singleton {
     Connections {
         target: TowerService
         function onDaemonChanged(active) {
-            root._post({ source: "The Tower", title: active ? "Service started" : "Service stopped", icon: Assets.theTower, timeout: 1500 })
+            root._post({ source: "The Tower", title: active ? "Service started" : "Service stopped", icon: Assets.towerApp, timeout: 1500 })
         }
         function onLaunchFailed(reason) {
-            root._post({ source: "The Tower", title: "Launch failed", body: reason, icon: Assets.theTower, timeout: 4000 })
+            root._post({ source: "The Tower", title: "Launch failed", body: reason, icon: Assets.towerApp, timeout: 4000 })
         }
         function onLaunchDone(workspace) {
-            root._post({ source: "The Tower", title: `Ready on workspace ${workspace}`, icon: Assets.theTower, timeout: 2500 })
+            root._post({ source: "The Tower", title: `Ready on workspace ${workspace}`, icon: Assets.towerApp, timeout: 2500 })
         }
         function onServiceToggleFailed(action, error) {
             root._post({ source: "The Tower", title: `Couldn't ${action} ${TowerService.serviceName}`, body: error,
-                         icon: Assets.theTower, timeout: 4000 })
+                         icon: Assets.towerApp, timeout: 4000 })
         }
     }
 }

@@ -73,7 +73,7 @@ FloatingWindow {
 
 
     // --- PARTS ---
-    component DockButton: Rectangle {
+    component ScriptButton: Rectangle {
         id: btn
         property string partKey: ""
         property var    part:    ({})
@@ -277,7 +277,7 @@ FloatingWindow {
             anchors.topMargin: 12
             spacing:           6
 
-            DockButton {
+            ScriptButton {
                 partKey:   "run"
                 part:      root.run
                 icon:      Assets.towerAutoRestart
@@ -290,7 +290,7 @@ FloatingWindow {
 
             Sep {}
 
-            DockButton {
+            ScriptButton {
                 partKey:   "gem"
                 part:      root.gem
                 image:     Assets.towerGemGame

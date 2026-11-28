@@ -45,7 +45,7 @@ downloaded at runtime.
 - Writes it with the set's header (`16x16`, `fill="#ffffff"`, so `colorize` tints it), wrapped in `<g transform>` when
   the row has one (the USB icon is rotated upright)
 - Checks every icon path in `core/Assets.qml` exists and lists icon files nothing points at
-- Custom icons (`the_tower/`) and logos (`assets/app/`) aren't in the manifest and are left alone
+- Custom icons (`tower/`) and logos (`assets/app/`) aren't in the manifest and are left alone
 
 **Dependencies:** none (Python standard library, network access)
 

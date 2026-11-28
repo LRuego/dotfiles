@@ -65,7 +65,7 @@ PanelWindow {
             spacing: 10
 
             Tray            { iconSize: 14 } // tray icons are app-supplied and read best a little smaller than the bar's
-            TheTower        { iconSize: root.iconSize; textSize: root.textSize; textFont: root.textFont }
+            Tower           { iconSize: root.iconSize; textSize: root.textSize; textFont: root.textFont }
             SystemResources { iconSize: root.iconSize; textSize: root.textSize; textFont: root.textFont }
             Volume          { iconSize: root.iconSize; textSize: root.textSize; textFont: root.textFont }
             Connectivity    { iconSize: root.iconSize; textSize: root.textSize; textFont: root.textFont }

@@ -476,7 +476,7 @@ hl.window_rule({
 -- Waydroid beside the dock: no border of its own either. A tag, so taking it off brings the configured border back.
 hl.window_rule({
     name         = "tower-tile",
-    match        = { tag = "towertile" },
+    match        = { tag = "tower-tile" },
     border_color = "rgba(00000000) rgba(00000000)",
     no_shadow    = true, -- the shadow fills the box behind the border and would hide Quickshell's
 })
@@ -485,7 +485,7 @@ hl.window_rule({
 -- still switches the group. Only Waydroid keeps a (transparent) border: taking it off would change the game's size.
 hl.window_rule({
     name     = "tower-group",
-    match    = { tag = "towergroup" },
+    match    = { tag = "tower-group" },
     decorate = false,
 })
 

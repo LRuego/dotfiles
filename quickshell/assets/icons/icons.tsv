@@ -1,6 +1,6 @@
 # Quickshell UI icons: Phosphor Icons (https://phosphoricons.com), @phosphor-icons/core 2.1.1, MIT License.
 # Built by scripts/build_icons.py; core/Assets.qml points at these files. Fill unless picked otherwise.
-# Not listed (custom or logos): the_tower/*.svg and ../app/*.
+# Not listed (custom or logos): tower/* and ../app/*.
 # file	phosphor	weight	transform
 package-fill.svg	package	fill
 arrow-clockwise-fill.svg	arrow-clockwise	fill

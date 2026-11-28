@@ -15,7 +15,7 @@ window on the game's screen-edge side that follows the game when it's dragged. S
 | `DockAction.qml` | a quick action above ⋯ (glyph or app logo, brighter on hover). Relaunch: the logo of Project Rend or the Tower's Helium while it's closed, dashed like an empty lab slot (click: Launch, which opens whatever is missing). 󰄀 screenshot the game → satty (`TowerDockService.screenshotGame()`: `grim` of Waydroid's window, satty decides copy/save/annotate, like SUPER+SHIFT+S) |
 | `DockMenu.qml` | ⋯'s menu, one file (its header, script page and log are inline components at the end): the bar's Tower menu in the dock's colours, over the game at its width, bottom level with ⋯ (a `PopupWindow`; closes on ⋯, a click elsewhere, or a drag). Main page: The Tower (icon: start/stop towerd, ▶: Launch) and the scripts (left click: switch, right click / Shift: its page). Script page: back, ▶ run now (right click: dry run), Today / All, the live log (Debug), Open log. Wording shared with the bar menu (`lib/towerScripts.js`, `lib/towerLog.js`) |
 | `../../core/TowerPalette.qml` | Project Rend's "Dark" theme (from Rend's `dist-services/types/theme.js`), so the Tower pieces match Rend beside the game rather than the desktop's Tokyo Night; what each colour is used for |
-| `TowerFrame.qml` | one border around dock + Waydroid + Rend's group while they're linked: a bottom layer (`quickshell-towerframe`) under the windows, so it only shows in the gaps; fills the gaps with the dock's colour; grows out from the game's edge with the slide; never takes clicks |
+| `TowerFrame.qml` | one border around dock + Waydroid + Rend's group while they're linked: a bottom layer (`quickshell-tower-frame`) under the windows, so it only shows in the gaps; fills the gaps with the dock's colour; grows out from the game's edge with the slide; never takes clicks |
 | `../../services/tower/TowerDockService.qml` | follows the game: picks the dock's side, asks `hyprland.lua` for room, parks the dock during a drag, moves it to its spot, snaps it back, tags Waydroid while linked and Rend's group while it shares the game's workspace; IPC target `towerdock` (`place`, `status`) |
 | `hypr/hyprland.lua` | rules `tower-dock` (floating, opens on `special:towerdock`, no border/shadow/blur), `tower-rend` (Rend opens on workspace 5 as a group), `tower-tile` (tag → Waydroid's border transparent) and `tower-group` (tag → no tab bar, border or shadow); `waydroid` (floating, workspace 5); `tower_layout` (the room and the game's spot) |
 
@@ -35,7 +35,7 @@ window on the game's screen-edge side that follows the game when it's dragged. S
 - **Rend's group:** nothing lays it out: `tower-rend` opens Rend on the game's workspace as a group, it tiles into
   the room's other side, and Launch focuses Rend before starting Helium so Helium opens inside the group
   (`group:add` if it didn't). While it shares the game's workspace (dock switched on), every member wears
-  `towergroup`: no tab bar, border or shadow, so the frame takes it in; SUPER + TAB still switches. Opening, closing
+  `tower-group`: no tab bar, border or shadow, so the frame takes it in; SUPER + TAB still switches. Opening, closing
   or regrouping it never moves the game. Dragged out of the group, a window is left where you put it.
 - **Parking:** the dock opens on `special:towerdock` (never shown) and goes back there while the game is dragged or
   fullscreen.
@@ -49,7 +49,7 @@ window on the game's screen-edge side that follows the game when it's dragged. S
 - **Polling:** geometry changes send no Hyprland event, so clients are re-read every second while Waydroid is open,
   every 120 ms while SUPER is held (`InputService.superHeld`) or a move is settling. Nothing acts while SUPER is down
   except the drag.
-- **One border:** while linked, Waydroid wears the `towertile` tag (transparent border, no shadow); the dock never has
+- **One border:** while linked, Waydroid wears the `tower-tile` tag (transparent border, no shadow); the dock never has
   its own. TowerFrame draws the ring.
 
 ## Labs

@@ -21,8 +21,8 @@ Item {
     readonly property bool   enabled:   UserConfig.towerDock
     readonly property int    dockWidth: UserConfig.towerDockWidth
     readonly property string title:     "Tower Dock" // hyprland.lua's tower-dock rule matches this title
-    readonly property string tileTag:   "towertile"  // hyprland.lua's tower-tile rule: Waydroid's border transparent
-    readonly property string groupTag:  "towergroup" // hyprland.lua's tower-group rule: no tab bar, border or shadow
+    readonly property string tileTag:   "tower-tile"  // hyprland.lua's tower-tile rule: Waydroid's border transparent
+    readonly property string groupTag:  "tower-group" // hyprland.lua's tower-group rule: no tab bar, border or shadow
     readonly property string parking:   "special:towerdock" // the tower-dock rule opens it there
 
     // The dock window exists only while Waydroid does.

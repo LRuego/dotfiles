@@ -1,4 +1,4 @@
-// components/menus/TheTowerMenu.qml
+// components/menus/TowerMenu.qml
 import QtQuick
 import Quickshell
 import qs.core

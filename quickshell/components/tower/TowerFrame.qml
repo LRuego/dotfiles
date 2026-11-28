@@ -8,7 +8,7 @@ import qs.core
 import qs.services.tower
 
 // One border around the Tower dock, Waydroid and Rend's group while they sit side by side (the dock never has a border
-// of its own; Waydroid's is transparent through the "towertile" tag, the group has no decorations through "towergroup",
+// of its own; Waydroid's is transparent through the "tower-tile" tag, the group has no decorations through "tower-group",
 // both rules in hyprland.lua). A bottom layer under the windows, so it only shows in the gaps: the ring and the gaps
 // between the windows, painted in the dock's colour. Never takes clicks. When the dock comes back it grows out from
 // the game's edge with TowerDock's slide.
@@ -32,7 +32,7 @@ PanelWindow {
     readonly property color dockBg:     TowerPalette.background // TowerDock's bg
 
     WlrLayershell.layer:     WlrLayer.Bottom
-    WlrLayershell.namespace: "quickshell-towerframe"
+    WlrLayershell.namespace: "quickshell-tower-frame"
     exclusionMode:           ExclusionMode.Ignore
     anchors { top: true; bottom: true; left: true; right: true }
     color:   "transparent"
