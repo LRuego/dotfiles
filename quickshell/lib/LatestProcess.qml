@@ -1,4 +1,4 @@
-// services/system/LatestProcess.qml
+// lib/LatestProcess.qml
 import QtQuick
 import Quickshell
 import Quickshell.Io

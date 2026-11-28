@@ -1,4 +1,4 @@
-// services/system/aurRules.js
+// lib/aurRules.js
 // Warnings for the launcher's AUR review: regex rules over the lines a PKGBUILD diff adds. They catch the obvious
 // cases (and some harmless ones); anything obfuscated gets past them, so a flag is a hint to read closer, never a verdict.
 .pragma library

@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.core
+import qs.lib
 
 /**
  * UpdateService — pending pacman/AUR updates, package search, and the paru jobs the launcher's packages tab runs.

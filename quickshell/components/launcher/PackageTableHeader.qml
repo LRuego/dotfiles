@@ -2,7 +2,7 @@
 import QtQuick
 import qs.core
 import qs.services.ui
-import "table.js" as Table
+import "../../lib/packageTable.js" as Table
 
 // Column titles over the packages tab's table; the sorted column gets ▾.
 Item {

@@ -5,6 +5,7 @@ import Quickshell
 import qs.core
 import qs.services.network
 import qs.services.system
+import qs.services.tower
 
 // Quickshell's own notifications about its services: the system and network services only emit what happened, and
 // the wording, icons and timeouts live here, so nothing below services/ui imports it.
@@ -100,7 +101,7 @@ Singleton {
 
     // --- THE TOWER ---
     Connections {
-        target: TheTowerService
+        target: TowerService
         function onDaemonChanged(active) {
             root._post({ source: "The Tower", title: active ? "Service started" : "Service stopped", icon: Assets.theTower, timeout: 1500 })
         }
@@ -113,7 +114,7 @@ Singleton {
                          icon: Assets.theTower, timeout: 2500 })
         }
         function onServiceToggleFailed(action, error) {
-            root._post({ source: "The Tower", title: `Couldn't ${action} ${TheTowerService.serviceName}`, body: error,
+            root._post({ source: "The Tower", title: `Couldn't ${action} ${TowerService.serviceName}`, body: error,
                          icon: Assets.theTower, timeout: 4000 })
         }
     }

@@ -1,5 +1,6 @@
-// components/launcher/table.js
-// Column layout shared by the packages tab's header and rows, so they line up.
+// lib/packageTable.js
+// Column layout shared by the launcher packages tab's header and rows (PackageTableHeader, PackageTableRow), so they
+// line up.
 .pragma library
 
 var left    = 30 // room for the mark dot and the selection bar

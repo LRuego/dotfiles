@@ -4,8 +4,8 @@ import Quickshell
 import qs.core
 import qs.components.base
 import qs.components.menus
-import qs.services.system
 import qs.services.ui
+import qs.services.tower
 
 Module {
     id: root
@@ -15,13 +15,13 @@ Module {
     property string textFont: Theme.fontFamily
 
     // Accent + glow while a script is on (or the game is launching); grey without glow when all off.
-    readonly property bool active: TheTowerService.scriptsEnabled || TheTowerService.launching
+    readonly property bool active: TowerService.scriptsEnabled || TowerService.launching
 
     ModuleItem {
         id: towerModule
         onClicked: (button) => {
             if (button === Qt.LeftButton) {
-                TheTowerService.toggleService()
+                TowerService.toggleService()
             } else if (button === Qt.RightButton) {
                 towerMenu.open = !towerMenu.open
             }
@@ -42,7 +42,7 @@ Module {
 
             // Pulses while launching or while a script is mid-action.
             SequentialAnimation on opacity {
-                running: TheTowerService.launching || TheTowerService.scriptsBusy
+                running: TowerService.launching || TowerService.scriptsBusy
                 loops:   Animation.Infinite
                 onRunningChanged: if (!running) towerIcon.opacity = 1.0
                 NumberAnimation { from: 1.0; to: 0.4; duration: 800; easing.type: Easing.InOutQuad }

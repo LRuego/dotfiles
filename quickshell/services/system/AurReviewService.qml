@@ -3,7 +3,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import "aurRules.js" as AurRules
+import "../../lib/aurRules.js" as AurRules
 import qs.core
 
 // The launcher's AUR review: for each AUR package about to be built, the asked-for ones and the AUR dependencies paru

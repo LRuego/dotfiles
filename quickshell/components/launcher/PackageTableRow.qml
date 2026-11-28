@@ -2,7 +2,7 @@
 import QtQuick
 import qs.core
 import qs.services.ui
-import "table.js" as Table
+import "../../lib/packageTable.js" as Table
 
 // One package in the packages tab's table: a cell per column (row.cells[key]), the repo cell as a tag ("core" in red),
 // a dot when marked, ✓ in accent for an installed package.

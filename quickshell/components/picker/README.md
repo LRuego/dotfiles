@@ -31,7 +31,7 @@ hypremoji.
   Font glyphs and symbols), namespace `quickshell-emoji`. The sets, tone row and picked row are the picker's.
 
 All three windows are created once in `shell.qml`; opening only shows them. Each picker owns its `GlobalShortcut`s and
-`IpcHandler`. The text preview is fetched through `services/system/LatestProcess.qml` (newest request wins).
+`IpcHandler`. The text preview is fetched through `lib/LatestProcess.qml` (newest request wins).
 
 ## Opening
 Hyprland binds `SUPER+V`, `SUPER+SHIFT+V` and `SUPER+.` to `hl.dsp.global("quickshell:clipboard" | "clipboardImages" | "emoji")`.

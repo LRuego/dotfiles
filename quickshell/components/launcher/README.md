@@ -7,11 +7,11 @@ Spotlight-style launcher on `SUPER+SPACE`, replacing `rofi -show drun`. Opens ce
 ### Files
 - `Launcher.qml`: built on `components/picker/Picker.qml` like the clipboard and emoji pickers (overlay layer, namespace `quickshell-launcher`). It owns the UI state (tab, query, mode, selection, the actions sub-modes, Enter before results), the keys Picker leaves to it (`keyHook`), activation, the preview card, the `GlobalShortcut` and the `launcher` IPC target. Created once in `shell.qml` and only shown/hidden, so opening never builds QML.
 - `LauncherRows.qml`: the apps, run and files tabs' rows (wording, glyphs) and footer hints, built from the launcher's state and the providers' answers. Rows are drawn by `components/picker/PickerRow.qml`.
-- `LauncherPackages.qml`: the packages tab (see Packages tab): its table, filters, sort, marks, the job steps and their keys. With `PackageFilters`, `PackageTableHeader`, `PackageTableRow` (`table.js` lines their columns up), `LauncherConfirmRow` (the two-button questions), `UpdateDiffView` (AUR review) and `UpdateLogView` (a job's live log).
+- `LauncherPackages.qml`: the packages tab (see Packages tab): its table, filters, sort, marks, the job steps and their keys. With `PackageFilters`, `PackageTableHeader`, `PackageTableRow` (`lib/packageTable.js` lines their columns up), `LauncherConfirmRow` (the two-button questions), `UpdateDiffView` (AUR review) and `UpdateLogView` (a job's live log).
 - `services/ui/launcher/`: one data provider per job, each with its own process, returning plain records (no rows, no wording): `CalcProvider` (qalc), `FileSearchProvider` (fd | fzf, which recent files are gone), `FilePreviewProvider` (type, info, text, thumbnails), `FileActionsProvider` (gio mime handlers and the actions), `RunProvider` (the `whence` zsh, path completion, running), `HiddenAppsProvider` (`NoDisplay` entries, hide/unhide).
 - `services/system/AppIndexService.qml`: the app list from `DesktopEntries`, fzf search, ranking, frecency and pins, run-mode command history, recent files, calc history, bang edits, running-window lookup.
-- `services/system/UpdateService.qml`, `AurReviewService.qml`, `aurRules.js`: pending updates, the package index and searches, the detached jobs, the AUR review (see Packages tab).
-- `services/system/LatestProcess.qml` ("latest request wins": one run at a time, stale output dropped, the newest rerun) and `Frecency.qml` (the shared score), also used by the clipboard and emoji pickers.
+- `services/system/UpdateService.qml`, `AurReviewService.qml` (with `lib/aurRules.js`): pending updates, the package index and searches, the detached jobs, the AUR review (see Packages tab).
+- `lib/LatestProcess.qml` ("latest request wins": one run at a time, stale output dropped, the newest rerun) and `lib/frecency.js` (the shared score), also used by the clipboard and emoji pickers.
 
 ### Opening
 Hyprland binds `SUPER+SPACE` to `hl.dsp.global("quickshell:launcher")`, which fires the `GlobalShortcut` directly (no process start). IPC also works:
@@ -141,7 +141,7 @@ runs with `--skipreview`.
   for is skipped too. If the AUR can't be asked, each package gets a "couldn't check its AUR dependencies" badge.
 - Badges from the AUR API: new (under 30 days), orphaned, maintainer changed since your approval, under 10 votes,
   flagged out of date.
-- Flagged lines (yellow, with the reason under them) come from `services/system/aurRules.js`: regex rules over the
+- Flagged lines (yellow, with the reason under them) come from `lib/aurRules.js`: regex rules over the
   added lines (plain http, raw IPs, paste/file hosts, `curl | sh`, `base64 -d`, `eval`, hex escapes, inline
   scripts, `sudo`, sockets, setuid, `systemctl`/`crontab`, home folders, writes outside `$pkgdir`, a checksum replaced
   by `SKIP`, a new download host) and a note on any new or changed `.install`. They catch the obvious; anything

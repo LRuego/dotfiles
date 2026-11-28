@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.core
+import qs.lib
 import qs.services.system
 
 // Files in the home folder for the launcher's files tab: fd finds by the first word (a literal), fzf ranks by the

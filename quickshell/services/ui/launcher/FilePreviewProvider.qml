@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import qs.services.system
 import qs.core
+import qs.lib
 
 // The selected file's type, size and date, plus its first lines (text), a listing (folder) or a picture: images draw
 // from the file itself, videos and PDFs from a thumbnail.

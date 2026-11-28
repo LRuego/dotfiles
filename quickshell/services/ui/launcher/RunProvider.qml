@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.core
+import qs.lib
 import qs.services.system
 
 // The launcher's run tab: command lookups, path completion and running.

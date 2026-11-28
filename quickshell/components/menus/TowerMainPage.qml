@@ -5,8 +5,8 @@ import Quickshell
 import qs.core
 import qs.components.base
 import qs.services.input
-import qs.services.system
 import qs.services.ui
+import qs.services.tower
 
 // The Tower menu's first page: service header and the script rows.
 Column {
@@ -18,23 +18,23 @@ Column {
 
     MenuHeader {
         // Same as the bar emblem, but the rainbow one once today's Ad Claims hit the daily 60.
-        readonly property bool active:   TheTowerService.scriptsEnabled || TheTowerService.launching
-        readonly property bool adsMaxed: TheTowerService.count(TheTowerService.gem, "today", "rewards") >= 60
+        readonly property bool active:   TowerService.scriptsEnabled || TowerService.launching
+        readonly property bool adsMaxed: TowerService.count(TowerService.gem, "today", "rewards") >= 60
         icon:      adsMaxed ? Assets.towerEmblemRainbow : Assets.towerEmblem
         colorize:  !adsMaxed
         iconColor: active ? ThemeState.accent : Theme.subtext
         iconGlow:  adsMaxed || active ? 10 : 0
         iconScale: adsMaxed ? 1.27 : 1 // the rainbow's canvas is taller for its spikes; this keeps the hexagon the same size
         iconClickable: true
-        onIconClicked: TheTowerService.toggleService() // same as clicking the bar module
-        pulsing:   TheTowerService.launching
+        onIconClicked: TowerService.toggleService() // same as clicking the bar module
+        pulsing:   TowerService.launching
 
         title:    "The Tower"
         subtitle: {
-            if (TheTowerService.launching) return TheTowerService.launchStep + "..."
-            if (!TheTowerService.daemonActive) return "Service stopped"
+            if (TowerService.launching) return TowerService.launchStep + "..."
+            if (!TowerService.daemonActive) return "Service stopped"
             let on = page.menu.scripts.filter(s => s.part.enabled).length
-            return `${on}/${page.menu.scripts.length} on  ·  ${TheTowerService.todayTaps()} taps today`
+            return `${on}/${page.menu.scripts.length} on  ·  ${TowerService.todayTaps()} taps today`
         }
 
         // Click: launch (Waydroid closed) or fix the layout. Shift-click / right-click: layout page.
@@ -42,7 +42,7 @@ Column {
             icon: InputService.shiftHeld ? Assets.settings : (page.menu.waydroidOpen ? Assets.panelLeft : Assets.play)
             onClicked: (button) => {
                 if (button === Qt.RightButton || InputService.shiftHeld) page.menu.page = "layout"
-                else TheTowerService.launchOrFix()
+                else TowerService.launchOrFix()
             }
         }
     }
@@ -77,7 +77,7 @@ Column {
             // Left: toggle. Right / Shift: open its page.
             onClicked: (button) => {
                 if (button === Qt.RightButton || InputService.shiftHeld) page.menu.page = modelData.key
-                else if (button === Qt.LeftButton) TheTowerService.togglePart(modelData.key)
+                else if (button === Qt.LeftButton) TowerService.togglePart(modelData.key)
             }
 
             RowLayout {

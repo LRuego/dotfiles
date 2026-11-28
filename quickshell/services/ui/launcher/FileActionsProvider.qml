@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import qs.core
 import qs.services.system
+import qs.lib
 
 // What a file can be done with: copy its path or the file itself, show it in yazi, open a terminal there, or open it
 // with any app registered for its type (gio mime; the default first), launched with gtk-launch. Browsers collapse into

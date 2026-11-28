@@ -5,6 +5,7 @@ import Quickshell
 import Quickshell.Io
 import qs.services.system
 import qs.core
+import qs.lib
 
 // Clipboard data for the SUPER+V picker: cliphist history split into text and images, thumbnails, pins, the
 // selected entry's preview, and the commands that copy or delete an entry.

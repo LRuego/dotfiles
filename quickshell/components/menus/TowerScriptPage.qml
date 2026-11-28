@@ -4,8 +4,8 @@ import Quickshell
 import qs.core
 import qs.components.base
 import qs.services.input
-import qs.services.system
 import qs.services.ui
+import qs.services.tower
 
 // An Auto-Run / Auto-Gem page: header, today/all counts, the live log and an "Open log" footer.
 Column {
@@ -33,7 +33,7 @@ Column {
         // Run once now (even while off). Shift-click / right-click: dry run, detects and logs without tapping.
         MenuHeaderButton {
             icon: InputService.shiftHeld ? Assets.flask : Assets.play
-            onClicked: (button) => TheTowerService.runOnce(page.menu.page, button === Qt.RightButton || InputService.shiftHeld)
+            onClicked: (button) => TowerService.runOnce(page.menu.page, button === Qt.RightButton || InputService.shiftHeld)
         }
     }
 
@@ -93,7 +93,7 @@ Column {
                             }
 
                             Text {
-                                text:           TheTowerService.count(page.current.part, modelData[1], statRow.modelData.name)
+                                text:           TowerService.count(page.current.part, modelData[1], statRow.modelData.name)
                                 color:          ThemeState.text
                                 font.family:    Theme.fontFamily
                                 font.pixelSize: Theme.fontSizeSmall
@@ -125,7 +125,7 @@ Column {
     MenuFooter {
         label: "Open log"
         onActivated: {
-            TheTowerService.openLog(page.menu.page)
+            TowerService.openLog(page.menu.page)
             page.menu.open = false
         }
     }

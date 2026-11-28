@@ -5,6 +5,7 @@ import Quickshell
 import Quickshell.Io
 import qs.services.system
 import qs.core
+import "../../lib/frecency.js" as Frecency
 
 // Data for the SUPER+. picker: the emoji, Nerd Font glyph and symbol tables, search, recents and skin tones.
 Item {

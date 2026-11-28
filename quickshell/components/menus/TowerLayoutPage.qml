@@ -6,6 +6,7 @@ import qs.core
 import qs.components.base
 import qs.services.system
 import qs.services.ui
+import qs.services.tower
 
 // The Tower menu's layout page: the three apps and where they are.
 Column {
@@ -16,9 +17,9 @@ Column {
     width: parent?.width ?? 0
 
     readonly property var apps: [
-        { name: "Waydroid",     detail: "The Tower",                   icon: Assets.waydroid, address: TheTowerService.waydroidAddress },
-        { name: "Project Rend", detail: "Grouped with Helium",         icon: Assets.rendApp,  address: TheTowerService.rendAddress },
-        { name: "Helium",       detail: UserConfig.towerHeliumProfile, icon: Assets.helium,   address: TheTowerService.heliumAddress }
+        { name: "Waydroid",     detail: "The Tower",                   icon: Assets.waydroid, address: TowerService.waydroidAddress },
+        { name: "Project Rend", detail: "Grouped with Helium",         icon: Assets.rendApp,  address: TowerService.rendAddress },
+        { name: "Helium",       detail: UserConfig.towerHeliumProfile, icon: Assets.helium,   address: TowerService.heliumAddress }
     ]
 
     MenuHeader {
@@ -28,19 +29,19 @@ Column {
         iconColor:     Theme.subtext
         iconClickable: true
         onIconClicked: page.menu.page = "main"
-        pulsing:       TheTowerService.launching
+        pulsing:       TowerService.launching
 
         title:    "Layout"
         subtitle: {
-            if (TheTowerService.launching) return TheTowerService.launchStep + "..."
-            let w = TheTowerService.client(TheTowerService.waydroidAddress)
+            if (TowerService.launching) return TowerService.launchStep + "..."
+            let w = TowerService.client(TowerService.waydroidAddress)
             return w ? `Workspace ${w.workspace.name}` : "Waydroid closed"
         }
 
         MenuHeaderButton {
             icon: page.menu.waydroidOpen ? Assets.panelLeft : Assets.play
             onClicked: (button) => {
-                if (button === Qt.LeftButton) TheTowerService.launchOrFix()
+                if (button === Qt.LeftButton) TowerService.launchOrFix()
             }
         }
     }
@@ -66,14 +67,14 @@ Column {
             implicitHeight: 44
 
             required property var modelData
-            readonly property var win: TheTowerService.client(modelData.address)
+            readonly property var win: TowerService.client(modelData.address)
 
             inactive: !win
             // Running: jump to it. Closed: start it and fix the layout around it.
             onClicked: (button) => {
                 if (button !== Qt.LeftButton) return
                 if (win) HyprlandService.focusWindow(modelData.address)
-                else TheTowerService.fixLayout()
+                else TowerService.fixLayout()
             }
 
             RowLayout {

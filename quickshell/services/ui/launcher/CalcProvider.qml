@@ -3,6 +3,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import qs.services.system
+import qs.lib
 
 // qalc answers for the launcher. Each answer is { result, sign: "=" or "≈", reading: how qalc read the input }. qalc
 // reads a bare c as the speed of light and f as femto, so c/f after a number or after to/in also get a temperature

@@ -5,6 +5,8 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
 import qs.core
+import qs.lib
+import "../../lib/frecency.js" as Frecency
 
 // Installed apps for the launcher: fzf search, frecency, pins, run-mode command history, opened files, calc history, bang edits and running windows.
 Item {

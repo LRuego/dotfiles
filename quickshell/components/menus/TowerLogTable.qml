@@ -2,8 +2,8 @@
 import QtQuick
 import Quickshell
 import qs.core
-import qs.services.system
 import qs.services.ui
+import qs.services.tower
 
 // The followed script log as a table (time, level, message) with day dividers and a Debug toggle.
 // Rows keep their identity as lines arrive, so only new lines get delegates and the view stays put unless it was at
@@ -69,8 +69,8 @@ Column {
         let cache = {}
         let out   = []
         let lastDate = null
-        for (let e of TheTowerService.logEntries) {
-            if (e.level === "DEBUG" && !TheTowerService.logDebug) continue
+        for (let e of TowerService.logEntries) {
+            if (e.level === "DEBUG" && !TowerService.logDebug) continue
             if (e.date && e.date !== lastDate) {
                 let key = "d:" + e.date
                 cache[key] = table._cache[key] ?? { divider: Qt.formatDate(new Date(`${e.date}T00:00:00`), "MMM d") }
@@ -127,7 +127,7 @@ Column {
             anchors.rightMargin:    12
             anchors.verticalCenter: headerRow.verticalCenter
             text:                   "Debug"
-            color:                  TheTowerService.logDebug ? ThemeState.accent : (debugArea.containsMouse ? ThemeState.text : ThemeState.border)
+            color:                  TowerService.logDebug ? ThemeState.accent : (debugArea.containsMouse ? ThemeState.text : ThemeState.border)
             font.family:            Theme.fontFamily
             font.pixelSize:         Theme.fontSizeTiny
             font.bold:              true
@@ -137,7 +137,7 @@ Column {
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape:  Qt.PointingHandCursor
-                onClicked:    TheTowerService.logDebug = !TheTowerService.logDebug
+                onClicked:    TowerService.logDebug = !TowerService.logDebug
             }
         }
     }
@@ -174,7 +174,7 @@ Column {
         Component.onCompleted: Qt.callLater(() => logList.positionViewAtEnd())
 
         Connections {
-            target: TheTowerService
+            target: TowerService
             function onLogEntriesChanged() {
                 if (logList.follow) Qt.callLater(() => logList.positionViewAtEnd())
             }
