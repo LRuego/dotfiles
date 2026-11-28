@@ -2,6 +2,34 @@
 
 Helper scripts used by Quickshell services. All scripts live in `scripts/` and are symlinked to `~/.config/quickshell/scripts/`. Services reference them via `Qt.resolvedUrl()` relative to the service file.
 
+## aur_deps.sh
+
+The AUR packages paru would also build for the launcher's packages tab (`services/system/AurReviewService.qml`, the
+review step).
+
+**Arguments:** `TARGET...` (package names)
+
+**Behavior:**
+- Follows every depends, makedepends and checkdepends that isn't installed (`pacman -T`, provides included) and isn't
+  in the official repos down through the AUR
+- Prints `::dep <name>\t<first package that needs it>\t<targets, comma-separated>` per package, in the order found
+- `::error <message>` when the AUR can't be asked (nothing follows it)
+
+---
+
+## aur_review.sh
+
+What an AUR package's build files would change, for the launcher's review step (`AurReviewService.qml`).
+
+**Arguments:** `PKGBASE [SINCE]` (`SINCE`: the commit last approved; default the clone's HEAD, i.e. what was last built)
+
+**Behavior:**
+- Fetches paru's clone of the package base (cloning it the first time, as paru would)
+- Prints `::head <sha>` (what would be built), `::base <sha>|none` (none: the files follow in full), `::oldhost <host>`
+  per URL host in the old PKGBUILD, then `::diff` and a unified diff of every file but `.SRCINFO`
+
+---
+
 ## build_emoji.py
 
 Builds `assets/emoji.tsv` for the emoji picker (`services/ui/EmojiService.qml`). Run by hand after a Unicode or
@@ -84,6 +112,19 @@ Fetches and parses a holiday ICS calendar file for `CalendarService.qml`.
 
 ---
 
+## hide_app.sh
+
+Hides or unhides desktop entries for the launcher's `!hidden` (`services/ui/launcher/HiddenAppsProvider.qml`).
+
+**Arguments:** `<desktop id>...`, or `--unhide <desktop id>...`
+
+**Behavior:**
+- Writes `~/.local/share/applications/<id>.desktop` with `NoDisplay=true` (a user entry shadows the system one)
+- Copies a system entry there first, keeping `MimeType` so `xdg-open` still works; edits an existing user entry in place
+- Searches like launchers do: user flatpaks, then every XDG data dir
+
+---
+
 ## taildrop_notify.sh
 
 Watches for incoming Tailscale file transfers and sends desktop notifications. Runs as a persistent systemd user service.
@@ -99,3 +140,37 @@ Watches for incoming Tailscale file transfers and sends desktop notifications. R
 **Dependencies:** `tailscale`, `notify-send`
 
 **Systemd service:** `systemd/user/taildrop.service`
+
+---
+
+## tower_front.sh
+
+Brings an Android app to the front inside Waydroid's full UI, for the Tower's Launch (`services/tower/TowerService.qml`).
+
+**Arguments:** `<package>`
+
+**Behavior:**
+- `am start` of the app's launcher activity over adb; never `waydroid app launch` / `app intent`, which give the app
+  its own window (and everything opened after it another one)
+- Waits up to 90 s for Android to boot; one run at a time (a lock in `$XDG_RUNTIME_DIR`)
+- Every adb call has a timeout, and a failed one drops the connection: after a session restart the adb server can keep
+  listing the old one as `device` while every command on it hangs
+
+**Dependencies:** `waydroid`, `adb` (`android-tools`)
+
+---
+
+## update_job.sh
+
+One paru job for the launcher's packages tab (`services/system/UpdateService.qml`), run in its own user unit
+(`systemd-run`) so a Quickshell reload or crash can't kill pacman mid-transaction.
+
+**Arguments:** `LOG FIFO paru-args...`
+
+**Behavior:**
+- Writes the job's output to `LOG`, which Quickshell follows (and reattaches to after a reload); marker lines start
+  with `::qs::`
+- The sudo password arrives once through `FIFO` (made 0600 by Quickshell), is checked with `sudo -k -v` and piped into
+  paru's first sudo (`--sudoflags -S`); it never reaches argv, the environment or the log
+
+**Dependencies:** `paru`, `systemd-run`
