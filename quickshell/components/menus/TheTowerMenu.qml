@@ -6,6 +6,7 @@ import qs.components.base
 import qs.services.input
 import qs.services.ui
 import qs.services.tower
+import "../../lib/towerScripts.js" as TowerScripts
 
 // Page state and the row wording the pages share; each page is its own file, built only while it shows.
 Menu {
@@ -53,38 +54,14 @@ Menu {
     readonly property var  current:      root.scripts.find(s => s.key === root.page) ?? root.scripts[0]
     readonly property bool waydroidOpen: TowerService.waydroidAddress !== ""
 
-    // "Bob 2  |  Ad Claim 1" for one scope (today / lifetime).
-    function countsLine(s, scope) {
-        return s.counters.map(c => `${c.label} ${TowerService.count(s.part, scope, c.name)}`).join("  |  ")
-    }
-
-    // Row detail: never repeats the badge.
-    function detail(s) {
-        let p = s.part
-        if (p.error) return p.error
-        if (p.state === "busy") return p.detail || "Working" // includes a manual run while off
-        if (p.enabled && p.state !== "idle") return p.detail || "Working"
-        if (p.enabled) return `Today: ${root.countsLine(s, "today")}`
-        if (!TowerService.daemonActive) return "Service stopped"
-        let anyToday = s.counters.some(c => TowerService.count(p, "today", c.name) > 0)
-        return anyToday ? `Today: ${root.countsLine(s, "today")}` : s.about
-    }
+    // The wording is shared with the dock's menu (lib/towerScripts.js).
+    function countsLine(s, scope) { return TowerScripts.countsLine(s, scope) }
+    function detail(s)            { return TowerScripts.detail(s, TowerService.daemonActive) }
+    function pageSubtitle(s)      { return TowerScripts.subtitle(s.part) }
 
     function badge(p) {
-        if (InputService.shiftHeld) return { text: "›",       color: Theme.subtext }
-        if (p.error)               return { text: "Error",   color: Theme.urgent }
-        if (p.state === "waiting") return { text: "Waiting", color: Theme.warning }
-        return { text: "", color: Theme.subtext }   // on/off is shown by the icon colour
-    }
-
-    // Subtitle is state only; the counts live in the stats row under the header.
-    function pageSubtitle(s) {
-        let p = s.part
-        if (p.error) return `Error: ${p.error}`
-        if (p.state === "busy" || p.state === "waiting") return p.detail || "Working"
-        if (!p.enabled) return "Inactive"
-        let started = p.counts?.sessionStarted ? Qt.formatDateTime(new Date(p.counts.sessionStarted * 1000), "MMM d, h:mm AP") : "?"
-        return `Started ${started}`
+        let b = TowerScripts.badge(p, InputService.shiftHeld)
+        return { text: b.text, color: b.kind === "error" ? Theme.urgent : b.kind === "warning" ? Theme.warning : Theme.subtext }
     }
 
     // --- PAGES ---

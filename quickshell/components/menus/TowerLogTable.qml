@@ -4,6 +4,7 @@ import Quickshell
 import qs.core
 import qs.services.ui
 import qs.services.tower
+import "../../lib/towerLog.js" as TowerLog
 
 // The followed script log as a table (time, level, message) with day dividers and a Debug toggle.
 // Rows keep their identity as lines arrive, so only new lines get delegates and the view stays put unless it was at
@@ -38,13 +39,6 @@ Column {
         text:           "X"
     }
 
-    // Log tags into plain words.
-    function _message(text) {
-        return text
-            .replace(/^RUN_COMPLETE run time (\S+).*$/, "Triggered retry (run lasted $1)")
-            .replace(/^GEM_TAPPED /, "Tapped ")
-    }
-
     function levelColor(level) {
         if (level === "ERROR") return Theme.urgent
         if (level === "WARN")  return Theme.warning
@@ -59,37 +53,9 @@ Column {
         return ThemeState.text
     }
 
-    // Row objects by entry seq ("d:<date>" for dividers), reused while their line stays in the last 100.
-    // Updated in place (never reassigned), so the rows binding doesn't re-trigger itself.
+    // Row objects by entry seq, kept by TowerLog.rows so rows keep their identity as lines arrive.
     readonly property var _cache: ({})
-
-    // { time, level: "INFO"|"WARN"|"ERROR"|"DEBUG"|"DRY", msg, stripe } plus { divider: "Oct 17" } where the day changes.
-    // DEBUG lines show only with the Debug toggle; stripes follow the line number, so they don't shift as lines drop off.
-    readonly property var rows: {
-        let cache = {}
-        let out   = []
-        let lastDate = null
-        for (let e of TowerService.logEntries) {
-            if (e.level === "DEBUG" && !TowerService.logDebug) continue
-            if (e.date && e.date !== lastDate) {
-                let key = "d:" + e.date
-                cache[key] = table._cache[key] ?? { divider: Qt.formatDate(new Date(`${e.date}T00:00:00`), "MMM d") }
-                out.push(cache[key])
-                lastDate = e.date
-            }
-            let row = table._cache[e.seq]
-            if (!row) {
-                let dry = e.text.startsWith("[dry] ")
-                row = { time: e.time, level: dry ? "DRY" : (e.level === "WARNING" ? "WARN" : e.level),
-                        msg: table._message(dry ? e.text.slice(6) : e.text), stripe: e.seq % 2 === 1 }
-            }
-            cache[e.seq] = row
-            out.push(row)
-        }
-        for (let k in table._cache) if (!(k in cache)) delete table._cache[k]
-        Object.assign(table._cache, cache)
-        return out
-    }
+    readonly property var rows:   TowerLog.rows(TowerService.logEntries, TowerService.logDebug, table._cache)
 
     // Column headers, with the Debug toggle on the right of the same line.
     Item {
