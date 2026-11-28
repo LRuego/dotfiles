@@ -16,7 +16,7 @@ Menu {
     menuWidth: 450
     padded:    false
 
-    // "main" | "layout" | "run" | "gem"; always reopens on main.
+    // "main" | "run" | "gem"; always reopens on main.
     property string page: "main"
     readonly property bool scriptPage: root.page === "run" || root.page === "gem"
 
@@ -52,7 +52,6 @@ Menu {
     ]
 
     readonly property var  current:      root.scripts.find(s => s.key === root.page) ?? root.scripts[0]
-    readonly property bool waydroidOpen: TowerService.waydroidAddress !== ""
 
     // The wording is shared with the dock's menu (lib/towerScripts.js).
     function countsLine(s, scope) { return TowerScripts.countsLine(s, scope) }
@@ -70,13 +69,6 @@ Menu {
         active:  root.page === "main"
         visible: active
         sourceComponent: Component { TowerMainPage { menu: root } }
-    }
-
-    Loader {
-        width:   parent.width
-        active:  root.page === "layout"
-        visible: active
-        sourceComponent: Component { TowerLayoutPage { menu: root } }
     }
 
     Loader {

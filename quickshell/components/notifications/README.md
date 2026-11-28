@@ -124,7 +124,7 @@ hl.layer_rule({
 - `onClick` runs when the popup or its card is clicked (this session only), e.g. Tailscale's login link
 
 Services under `services/system` and `services/network` don't call it: they emit signals (`UsbService.ejectFinished`,
-`TailscaleService.loginNeeded`, `TowerService.sequenceDone`, ...) and `services/ui/ServiceNotices.qml` words them,
+`TailscaleService.loginNeeded`, `TowerService.launchDone`, ...) and `services/ui/ServiceNotices.qml` words them,
 so the wording, icons and timeouts live in one file and nothing below `services/ui` imports it.
 
 App rules (`appRules`) match the app name or desktop-entry hint, never the summary text.

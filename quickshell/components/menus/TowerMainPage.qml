@@ -37,12 +37,11 @@ Column {
             return `${on}/${page.menu.scripts.length} on  ·  ${TowerService.todayTaps()} taps today`
         }
 
-        // Click: launch (Waydroid closed) or fix the layout. Shift-click / right-click: layout page.
+        // Launch: opens whatever is missing (Waydroid, Project Rend, Helium in Rend's group).
         MenuHeaderButton {
-            icon: InputService.shiftHeld ? Assets.settings : (page.menu.waydroidOpen ? Assets.panelLeft : Assets.play)
+            icon: Assets.play
             onClicked: (button) => {
-                if (button === Qt.RightButton || InputService.shiftHeld) page.menu.page = "layout"
-                else TowerService.launchOrFix()
+                if (button === Qt.LeftButton) TowerService.launch()
             }
         }
     }

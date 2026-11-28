@@ -29,10 +29,10 @@ Item {
 
     property bool daemonActive: false
 
-    // For ServiceNotices: real daemon starts/stops, launch/fix results, service toggle failures.
+    // For ServiceNotices: real daemon starts/stops, launch results, service toggle failures.
     signal daemonChanged(bool active)
-    signal sequenceFailed(bool fix, string reason)
-    signal sequenceDone(bool fix, int workspace, string warning)
+    signal launchFailed(string reason)
+    signal launchDone(int workspace)
     signal serviceToggleFailed(string action, string error)
     property var  status:       ({})
 
@@ -86,7 +86,6 @@ Item {
     // --- LAUNCH STATE ---
     property bool   launching:  false
     property string launchStep: ""
-    property string mode:       "" // "launch" | "fix"
 
     // --- PUBLIC API ---
     // key: "run" | "gem"; starts the service too if it's down.
@@ -173,42 +172,30 @@ Item {
         root._statusKnown = true
     }
 
-    // Opens Waydroid, Rend and Helium on the tower workspace.
+    // Opens whatever is missing: Waydroid (the game brought to the front), Project Rend, and Helium in Rend's group.
+    // hyprland.lua's rules put each one on the tower workspace as it opens (waydroid, tower-rend); nothing already open is
+    // moved or resized, and the dock follows on its own (TowerDockService).
     function launch() {
-        root._begin("launch")
+        if (root.launching) return
+        root._stopSequence()
+        root.launching = true
+        root._step("Checking apps")
+        prereqProcess.running = true
     }
 
-    // Reopens missing apps, pulls them onto Waydroid's workspace, regroups and resizes.
-    function fixLayout() {
-        root._begin("fix")
-    }
-
-    function launchOrFix() {
-        if (root.waydroidAddress === "") root.launch()
-        else root.fixLayout()
-    }
-
-    // `qs ipc call tower layout`: towerd runs this after its crash recovery restarts Waydroid.
+    // `qs ipc call tower layout`: towerd runs this after its crash recovery restarts Waydroid. Keep the name (towersuite
+    // calls it); it opens whatever is missing.
     IpcHandler {
         target: "tower"
 
         function layout(): void {
-            root.launchOrFix()
+            root.launch()
         }
     }
 
     // Hyprland client object for an address, or null.
     function client(address) {
         return address ? root._byAddress(address) : null
-    }
-
-    function _begin(mode) {
-        if (root.launching) return
-        root._stopSequence()
-        root.launching = true
-        root.mode      = mode
-        root._step("Checking apps")
-        prereqProcess.running = true
     }
 
     // --- CLIENTS ---
@@ -291,20 +278,10 @@ Item {
         if (root._waiter && root._clientsSeen > root._waiter.afterSeq) root._checkWaiter()
     }
 
-    // Tiles and unmaximizes a window and moves it onto the tower workspace if it opened elsewhere.
-    function _place(address) {
-        let c = root._byAddress(address)
-        if (!c) return
-        if (c.floating) HyprlandService.tileWindow(address)
-        if (c.fullscreen === 1) HyprlandService.unmaximizeWindow(address) // Waydroid maximizes itself on app launch
-        if (c.workspace.id !== root.workspace) HyprlandService.moveWindowToWorkspace(address, root.workspace)
-    }
-
-    // --- LAUNCH SEQUENCE ---
+    // --- LAUNCH ---
     property var _waiter: null
 
     // Waits for a client list requested after this call in which check() is truthy, then calls done(result).
-    // timeoutMs: Infinity for steps whose retry timer decides when to give up.
     function _waitFor(label, timeoutMs, check, done) {
         root._waiter = { label: label, deadline: Date.now() + timeoutMs, check: check, done: done,
                          afterSeq: root._clientsStarted }
@@ -327,11 +304,7 @@ Item {
         root.launchStep = text
     }
 
-    // Every retry and grace timer belongs to one run: a new run, a failure or the finish stops them all.
     function _stopSequence() {
-        groupRetry.stop()
-        arrangeRetry.stop()
-        sizeGrace.stop()
         root._waiter = null
     }
 
@@ -339,27 +312,15 @@ Item {
         root._stopSequence()
         root.launching  = false
         root.launchStep = ""
-        root.sequenceFailed(root.mode === "fix", reason)
+        root.launchFailed(reason)
     }
 
-    // Fix mode: pulls whatever is open onto the tower workspace; with neither open it falls back to a normal launch.
-    function _fixFromWaydroid() {
-        root._step("Finding the apps")
-        // Always truthy: just waits for one fresh client list.
-        root._waitFor("the apps", 3000, () => ({ waydroid: root._findWaydroid(), rend: root._find("rendapp") }), (found) => {
-            if (found.waydroid) {
-                let win = found.waydroid
-                root._place(win.address)
-                // Full UI only, so bring the game to the front.
-                if (!/^waydroid\./i.test(win["class"])) root._towerFront()
-                root._startRend()
-            } else if (found.rend) {
-                root._startWaydroid()
-            } else {
-                root.mode = "launch"
-                root._startWaydroid()
-            }
-        })
+    function _done() {
+        root._stopSequence()
+        root.launching  = false
+        root.launchStep = ""
+        if (root.rendAddress !== "") HyprlandService.focusWindow(root.rendAddress)
+        root.launchDone(root.workspace)
     }
 
     // Game to the front inside the full UI (adb), never `waydroid app launch`: that gives the game its own window.
@@ -370,8 +331,7 @@ Item {
     function _startWaydroid() {
         root._step("Starting Waydroid")
         if (!root._findWaydroid()) Quickshell.execDetached(["waydroid", "show-full-ui"])
-        root._waitFor("Waydroid", 90000, () => root._findWaydroid(), (win) => {
-            root._place(win.address)
+        root._waitFor("Waydroid", 90000, () => root._findWaydroid(), () => {
             root._towerFront()
             root._startRend()
         })
@@ -380,187 +340,41 @@ Item {
     function _startRend() {
         root._step("Starting Project Rend")
         if (!root._find("rendapp")) Quickshell.execDetached([root.rendPath])
-        root._waitFor("Project Rend", 45000, () => root._find("rendapp"), (win) => {
-            root._place(win.address)
-            if (win.grouped.length === 0) HyprlandService.toggleGroup(win.address)
-            root._startHelium(win.address)
-        })
+        root._waitFor("Project Rend", 45000, () => root._find("rendapp"), (rend) => root._startHelium(rend.address))
     }
 
+    // A new window opens in the focused group, so Rend is focused first; _joinGroup covers a Helium that opened outside it.
     function _startHelium(rendAddress) {
         root._step("Starting Helium")
-
-        // Reuse the Helium already grouped with Rend; re-read clients first since Rend may have just moved.
-        let existing = root.heliumAddress !== "" ? root.heliumAddress : root._groupedHelium(rendAddress)
-        if (existing) {
-            root._waitFor("Helium", 3000, () => root._byAddress(existing) ? existing : null, (address) => {
-                root.heliumAddress = address
-                root._place(address)
-                root._ensureGrouped(rendAddress, address, ["left", "right", "up", "down"])
-            })
+        if (root._groupedHelium(rendAddress)) {
+            root._done()
             return
         }
-
-        // Helium joins the focused unlocked group on open.
         HyprlandService.focusWindow(rendAddress)
         let before = root._heliumAddresses()
         Quickshell.execDetached([root.heliumLauncher, `--profile-directory=${root.heliumProfile}`])
         root._waitFor("Helium", 45000, () => root._heliumAddresses().find(a => !before.includes(a)), (address) => {
             root.heliumAddress = address
-            root._place(address)
-            root._ensureGrouped(rendAddress, address, ["left", "right", "up", "down"])
+            root._step("Grouping Project Rend and Helium")
+            root._joinGroup(rendAddress, address)
+            root._waitFor("Helium to join Rend's group", 5000,
+                          () => root._byAddress(rendAddress)?.grouped.includes(address), () => root._done())
         })
     }
 
-    // Falls back to moving Helium into Rend's group one direction at a time.
-    function _ensureGrouped(rendAddress, heliumAddress, directions) {
-        root._step("Grouping Project Rend and Helium")
-        root._waitFor("the group", Infinity, () => {
-            let rend = root._byAddress(rendAddress)
-            return rend && rend.grouped.includes(heliumAddress)
-        }, () => root._arrangeTiles())
-        groupRetry.rendAddress   = rendAddress
-        groupRetry.heliumAddress = heliumAddress
-        groupRetry.directions    = directions
-        groupRetry.afterSeq      = -1
-        groupRetry.restart()
-    }
-
-    // Waydroid and Rend's group side by side, either way round; fixes a stacked split.
-    function _tilesArranged(w, r) {
-        return w.at[0] + w.size[0] <= r.at[0] + 4 || r.at[0] + r.size[0] <= w.at[0] + 4
-    }
-
-    // Waydroid must be its own tile: a group (e.g. dragged into Rend's) makes the split check and resize act on the group.
-    function _ungroupWaydroid(then) {
-        let w = root._findWaydroid()
-        if (!w || w.grouped.length === 0) {
-            then()
-            return
-        }
-        root._step("Taking Waydroid out of the group")
-        if (w.grouped.length === 1) HyprlandService.toggleGroup(w.address) // a group of just Waydroid: dissolve it
-        else HyprlandService.moveWindowOutOfGroup(w.address, "left")
-        root._waitFor("Waydroid to leave the group", 2000, () => {
-            let c = root._byAddress(w.address)
-            return c && c.grouped.length === 0
-        }, () => then())
-    }
-
-    function _arrangeTiles() {
-        groupRetry.stop()
-        // The game window opens after Waydroid's full UI was placed, so it can still be maximized here.
-        let w = root._findWaydroid()
-        if (w && w.fullscreen === 1) HyprlandService.unmaximizeWindow(w.address)
-        root._ungroupWaydroid(() => root._arrangeSplit())
-    }
-
-    function _arrangeSplit() {
-        root._step("Arranging tiles")
-        let waydroid = root._findWaydroid()
-        if (!waydroid || root.rendAddress === "") {
-            root._finishLayout()
-            return
-        }
-        root._waitFor("the tiles", Infinity, () => {
-            let w = root._byAddress(waydroid.address)
-            let r = root._byAddress(root.rendAddress)
-            return !w || !r || root._tilesArranged(w, r)
-        }, () => root._finishLayout())
-        arrangeRetry.waydroidAddress = waydroid.address
-        arrangeRetry.attempts        = 3
-        arrangeRetry.afterSeq        = -1
-        arrangeRetry.restart()
-    }
-
-    function _finishLayout() {
-        groupRetry.stop()
-        arrangeRetry.stop()
-        root._step("Sizing Waydroid")
-        let waydroid = root._findWaydroid()
-        if (!waydroid) {
-            root._fail("Waydroid window disappeared")
-            return
-        }
-        root._place(waydroid.address)
-        // Dwindle moves the shared edge by dx either way, so on the right side the delta flips.
-        let rend    = root._byAddress(root.rendAddress)
-        let onRight = rend && waydroid.at[0] > rend.at[0]
-        let dx      = root.waydroidWidth - waydroid.size[0]
-        HyprlandService.resizeWindowBy(waydroid.address, onRight ? -dx : dx, 0)
-        // Size is cosmetic, so a miss warns instead of failing (sizeGrace).
-        root._waitFor("Waydroid to resize", Infinity, () => {
-            let w = root._byAddress(waydroid.address)
-            return w && Math.abs(w.size[0] - root.waydroidWidth) <= 6
-        }, () => root._done(""))
-        sizeGrace.restart()
-    }
-
-    function _done(warning) {
-        root._stopSequence()
-        root.launching  = false
-        root.launchStep = ""
-        if (root.mode === "launch" && root.rendAddress !== "") HyprlandService.focusWindow(root.rendAddress)
-        root.sequenceDone(root.mode === "fix", root.workspace, warning ?? "")
-    }
-
-    // One group move per fresh client list: the next direction is only tried once a list asked for after the
-    // previous move shows it didn't work.
-    Timer {
-        id:       groupRetry
-        interval: 400
-        repeat:   true
-        property string rendAddress:   ""
-        property string heliumAddress: ""
-        property var    directions:    []
-        property int    afterSeq:      -1
-        onTriggered: {
-            if (root._clientsSeen <= afterSeq) return // no list newer than the last move yet
-            let rend = root._byAddress(rendAddress)
-            if (rend && rend.grouped.includes(heliumAddress)) return // already grouped, the waiter will pick it up
-            if (directions.length === 0) {
-                stop()
-                root._fail("Could not group Project Rend and Helium")
-                return
-            }
-            HyprlandService.moveWindowIntoGroup(heliumAddress, directions[0])
-            directions = directions.slice(1)
-            afterSeq = root._clientsStarted
-            root.refreshClients()
-        }
-    }
-
-    // One split toggle per fresh client list: togglesplit flips, so acting on an old list could undo the last one.
-    Timer {
-        id:       arrangeRetry
-        interval: 600
-        repeat:   true
-        property string waydroidAddress: ""
-        property int    attempts:        0
-        property int    afterSeq:        -1
-        onTriggered: {
-            if (root._clientsSeen <= afterSeq) return
-            let w = root._byAddress(waydroidAddress)
-            let r = root._byAddress(root.rendAddress)
-            if (!w || !r || root._tilesArranged(w, r)) return // the waiter will pick it up
-            if (attempts <= 0) {
-                stop()
-                root._finishLayout() // couldn't arrange (e.g. extra windows); still resize
-                return
-            }
-            attempts--
-            HyprlandService.layoutMessageOn(waydroidAddress, "togglesplit")
-            afterSeq = root._clientsStarted
-            root.refreshClients()
-        }
-    }
-
-    Timer {
-        id:       sizeGrace
-        interval: 2000
-        onTriggered: {
-            if (root.launching && root._waiter) root._done(`Waydroid width not ${root.waydroidWidth}`)
-        }
+    // Helium into Rend's group, Rend made a group first if it isn't one (tower-rend opens it as one).
+    function _joinGroup(rendAddress, heliumAddress) {
+        let rend = root._byAddress(rendAddress)
+        if (rend && rend.grouped.includes(heliumAddress)) return
+        let r = HyprlandService.luaString("address:" + rendAddress)
+        let h = HyprlandService.luaString("address:" + heliumAddress)
+        HyprlandService.dispatch(`function()
+            local r = hl.get_window(${r})
+            if r and not r.group then hl.dispatch(hl.dsp.group.toggle({ window = ${r} })) end
+            r = hl.get_window(${r})
+            local h = hl.get_window(${h})
+            if r and h and r.group then r.group:add(h) end
+        end`)
     }
 
     // During a wait: fresh client lists, and the deadline checked even if hyprctl stops answering.
@@ -670,7 +484,6 @@ Item {
                 if (!root.launching) return
                 let missing = text.trim()
                 if (missing !== "") root._fail("Missing " + missing.split("\n").join(", "))
-                else if (root.mode === "fix") root._fixFromWaydroid()
                 else root._startWaydroid()
             }
         }

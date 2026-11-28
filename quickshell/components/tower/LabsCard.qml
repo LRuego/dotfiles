@@ -4,8 +4,8 @@ import QtQuick.Shapes
 import qs.core
 import qs.services.tower
 
-// The labs hover card (shown while the pointer is on the rail's labs): Project Rend's "Current Labs", trimmed to what
-// the rail needs. Per lab: name, Lv n / max, % of this level and the slot's speed (amber), a progress bar, when this
+// The labs hover card (shown while the pointer is on the dock's labs): Project Rend's "Current Labs", trimmed to what
+// the dock needs. Per lab: name, Lv n / max, % of this level and the slot's speed (amber), a progress bar, when this
 // level finishes and the time left. An empty slot is a dashed row. No costs, nothing "to max".
 Rectangle {
     id: root

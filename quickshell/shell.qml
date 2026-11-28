@@ -35,8 +35,8 @@ ShellRoot {
         sourceComponent: NotificationCenter {}
     }
 
-    // The Tower rail beside Waydroid (UserConfig.towerRail) and the one border around both
-    TowerRail {}
+    // The Tower dock beside Waydroid (UserConfig.towerDock) and the one border around both
+    TowerDock {}
     Variants {
         model: Quickshell.screens
         TowerFrame {}

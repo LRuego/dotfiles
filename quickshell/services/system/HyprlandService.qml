@@ -111,46 +111,6 @@ Item {
         Hyprland.dispatch(`hl.dsp.focus({ window = ${root._win(address)} })`);
     }
 
-    function moveWindowToWorkspace(address, workspaceId) {
-        Hyprland.dispatch(`hl.dsp.window.move({ window = ${root._win(address)}, workspace = ${Number(workspaceId)}, follow = false })`);
-    }
-
-    function tileWindow(address) {
-        Hyprland.dispatch(`hl.dsp.window.float({ window = ${root._win(address)}, action = "disable" })`);
-    }
-
-    function unmaximizeWindow(address) {
-        Hyprland.dispatch(`hl.dsp.window.fullscreen({ window = ${root._win(address)}, mode = "maximized", action = "unset" })`);
-    }
-
-    function toggleGroup(address) {
-        Hyprland.dispatch(`hl.dsp.group.toggle({ window = ${root._win(address)} })`);
-    }
-
-    // direction: "left" | "right" | "up" | "down"
-    function moveWindowIntoGroup(address, direction) {
-        Hyprland.dispatch(`hl.dsp.window.move({ window = ${root._win(address)}, into_group = ${root.luaString(direction)} })`);
-    }
-
-    // direction: where the window lands, "left" | "right" | "up" | "down"
-    function moveWindowOutOfGroup(address, direction) {
-        Hyprland.dispatch(`hl.dsp.window.move({ window = ${root._win(address)}, out_of_group = ${root.luaString(direction)} })`);
-    }
-
-    // Focuses the window, then sends a layout message to it, e.g. "togglesplit" (dwindle).
-    function layoutMessageOn(address, message) {
-        Hyprland.dispatch(`function() hl.dispatch(hl.dsp.focus({ window = ${root._win(address)} })); hl.dispatch(hl.dsp.layout(${root.luaString(message)})) end`);
-    }
-
-    // Grows/shrinks by a delta; works for either side of a dwindle split.
-    function resizeWindowBy(address, dx, dy) {
-        Hyprland.dispatch(`hl.dsp.window.resize({ window = ${root._win(address)}, x = ${Number(dx)}, y = ${Number(dy)}, relative = true })`);
-    }
-
-    function resizeWindow(address, width, height) {
-        Hyprland.dispatch(`hl.dsp.window.resize({ window = ${root._win(address)}, x = ${Number(width)}, y = ${Number(height)} })`);
-    }
-
     // --- PASTE ---
     // Sends Ctrl+V (Ctrl+Shift+V for UserConfig.pasteShiftClasses) to a window once the picker's layer is gone;
     // sent while it still holds the keyboard, the keys would go to the layer.

@@ -14,7 +14,7 @@ Interactive dropdown panels anchored to bar modules. All of them extend `Menu` a
 - `TailscaleMenu.qml` — Tailscale peer browser and connection manager
 - `BluetoothMenu.qml` — paired-device manager and new-device scanner
 - `UsbMenu.qml` — connected USB/storage device manager
-- `TheTowerMenu.qml` — The Tower: script switches (Auto-Run, Auto-Gem) plus a Layout page; pages swap in place via a `page` property
+- `TheTowerMenu.qml` — The Tower: script switches (Auto-Run, Auto-Gem) and Launch; pages swap in place via a `page` property
 - `VncMenu.qml` — wayvnc server: on/off, capture (all monitors or one), connected viewers
 - `VolumeMenu.qml` — pavucontrol-style mixer: Playback / Recording / Output / Input tabs with a slider per app or device
 - `MenuSlider.qml` — shared 0–1 slider (drag, click, scroll) with an optional level meter, in `components/base/`

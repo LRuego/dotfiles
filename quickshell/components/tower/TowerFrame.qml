@@ -7,17 +7,18 @@ import Quickshell.Hyprland
 import qs.core
 import qs.services.tower
 
-// One border around the Tower rail and Waydroid while they sit side by side (the rail never has a border of its own,
-// Waydroid's is off then through the "towertile" tag in hyprland.lua). A bottom layer under the windows, so it only
-// shows in the gaps: the border ring and the gap between the two, painted in the rail's colour. Never takes clicks.
-// When the rail comes back it grows out from the game's edge with TowerRail's slide.
+// One border around the Tower dock, Waydroid and Rend's group while they sit side by side (the dock never has a border
+// of its own; Waydroid's is transparent through the "towertile" tag, the group has no decorations through "towergroup",
+// both rules in hyprland.lua). A bottom layer under the windows, so it only shows in the gaps: the ring and the gaps
+// between the windows, painted in the dock's colour. Never takes clicks. When the dock comes back it grows out from
+// the game's edge with TowerDock's slide.
 PanelWindow {
     id: root
 
     required property var modelData
     screen: modelData
 
-    readonly property var  link:    TowerRailService.link
+    readonly property var  link:    TowerDockService.link
     readonly property var  monitor: Hyprland.monitorFor(root.modelData)
     readonly property bool shown:   link.linked === true && link.monitor === root.modelData.name
                                     && root.monitor?.activeWorkspace?.id === link.workspace
@@ -28,7 +29,7 @@ PanelWindow {
     readonly property color activeA:    "#ee7aa2f7"
     readonly property color activeB:    "#eec0caf5"
     readonly property color inactive:   "#aa595959"
-    readonly property color railBg:     TowerPalette.background // TowerRail's bg
+    readonly property color dockBg:     TowerPalette.background // TowerDock's bg
 
     WlrLayershell.layer:     WlrLayer.Bottom
     WlrLayershell.namespace: "quickshell-towerframe"
@@ -38,15 +39,15 @@ PanelWindow {
     mask:    Region {}
     visible: root.shown
 
-    // reveal 0 → 1 as the rail slides out (TowerRail's timing, keep in step).
+    // reveal 0 → 1 as the dock slides out (TowerDock's timing, keep in step).
     property real reveal: 0
-    Component.onCompleted: root.reveal = TowerRailService.shown ? 1 : 0
+    Component.onCompleted: root.reveal = TowerDockService.shown ? 1 : 0
 
     Connections {
-        target: TowerRailService
+        target: TowerDockService
         function onShownChanged() {
             revealIn.stop()
-            if (TowerRailService.shown) revealIn.restart()
+            if (TowerDockService.shown) revealIn.restart()
             else root.reveal = 0
         }
     }
@@ -57,16 +58,32 @@ PanelWindow {
         property: "reveal"
         from:     0
         to:       1
-        duration: 280
+        duration: 180 // TowerDock's slideMs
         easing.type: Easing.OutCubic
     }
 
-    // The union of both windows, screen-local, border included; the rail's share grows with reveal.
-    readonly property real extra: ((link.w ?? 0) - (link.game?.w ?? 0)) * root.reveal
-    readonly property real fx: (link.railLeft ? (link.game?.x ?? 0) - root.extra : (link.game?.x ?? 0)) - root.modelData.x - root.borderSize
-    readonly property real fy: (link.y ?? 0) - root.modelData.y - root.borderSize
-    readonly property real fw: (link.game?.w ?? 0) + root.extra + root.borderSize * 2
-    readonly property real fh: (link.h ?? 0) + root.borderSize * 2
+    // The union of the three tiles' boxes (the game's border included, Rend's group has no decorations), screen-local;
+    // the ring goes round it. The dock's share grows out from the game's edge with reveal.
+    readonly property real dockReach: !link.game ? 0 : (link.dockLeft ? link.game.x - link.dock.x
+                                                                       : link.dock.x + link.dock.w - link.game.x - link.game.w) * root.reveal
+    readonly property var box: {
+        let g = link.game
+        if (!g) return { x: 0, y: 0, w: 0, h: 0 }
+        let b = root.borderSize
+        let x0 = g.x - b, y0 = g.y - b, x1 = g.x + g.w + b, y1 = g.y + g.h + b
+        if (link.dockLeft) x0 = Math.min(x0, g.x - root.dockReach)
+        else               x1 = Math.max(x1, g.x + g.w + root.dockReach)
+        let gr = link.group
+        if (gr) {
+            x0 = Math.min(x0, gr.x); x1 = Math.max(x1, gr.x + gr.w)
+            y0 = Math.min(y0, gr.y); y1 = Math.max(y1, gr.y + gr.h)
+        }
+        return { x: x0 - root.modelData.x, y: y0 - root.modelData.y, w: x1 - x0, h: y1 - y0 }
+    }
+    readonly property real fx: root.box.x - root.borderSize
+    readonly property real fy: root.box.y - root.borderSize
+    readonly property real fw: root.box.w + root.borderSize * 2
+    readonly property real fh: root.box.h + root.borderSize * 2
 
     Shape {
         x: root.fx; y: root.fy; width: root.fw; height: root.fh
@@ -85,11 +102,11 @@ PanelWindow {
         }
     }
 
-    // Inside the ring: the rail's colour, which shows only in the gap between the two windows.
+    // Inside the ring: the dock's colour, which shows only in the gap between the two windows.
     Rectangle {
         x: root.fx + root.borderSize; y: root.fy + root.borderSize
         width: root.fw - root.borderSize * 2; height: root.fh - root.borderSize * 2
         radius: root.rounding
-        color:  root.railBg
+        color:  root.dockBg
     }
 }

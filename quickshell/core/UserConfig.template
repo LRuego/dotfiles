@@ -17,16 +17,16 @@ Item {
     property string towerService:        "towerd.service"
     property string towerDaemon:         home + "/Agents/towersuite/towerd/towerd.py"
     property string towerStatusFile:     Quickshell.env("XDG_RUNTIME_DIR") + "/towersuite/towerd/status.json"
-    property string towerSaveFile:       Quickshell.env("XDG_RUNTIME_DIR") + "/towersuite/towersave/save.json" // the rail's labs
+    property string towerSaveFile:       Quickshell.env("XDG_RUNTIME_DIR") + "/towersuite/towersave/save.json" // the dock's labs
     property string towerPackage:        "com.TechTreeGames.TheTower"
     property string towerRendPath:       home + "/Applications/RendAppLatest.AppImage"
     property string towerHeliumLauncher: home + "/.config/hypr/scripts/helium-safe-launch"
     property string towerHeliumProfile:  "Profile 1"
-    property int    towerWaydroidWidth:  450 // the layout fix restores it; Auto-Run's retry_button.png is matched at this size
+    property int    towerWaydroidWidth:  450 // Waydroid's width (hyprland.lua's tower_layout places it); Auto-Run's retry_button.png is matched at this size
     property int    towerWorkspace:      5
-    // The rail beside the game, on its screen-edge side (towerd switches, counts, tier/wave/run); see components/tower/.
-    property bool   towerRail:           false
-    property int    towerRailWidth:      58 // the whole strip beside the game
+    // The dock beside the game, on its screen-edge side (towerd switches, counts, tier/wave/run); see components/tower/.
+    property bool   towerDock:           false
+    property int    towerDockWidth:      58 // the whole strip beside the game
 
     // --- LAUNCHER (SUPER+SPACE) ---
     // Default bangs; `!bangs` in the launcher edits them (saved in ~/.local/state/quickshell/launcher.json). %s = search text.

@@ -1,24 +1,24 @@
-// components/tower/TowerRail.qml
+// components/tower/TowerDock.qml
 import QtQuick
 import QtQuick.Effects
 import Quickshell
-import Quickshell.Hyprland
 import qs.core
 import qs.components.base
-import qs.components.menus
+import qs.services.ui
 import qs.services.tower
 
 // The phone remote's rail on the desktop: a floating window beside Waydroid, on the game's screen-edge side
-// (TowerRailService places it, parks it while the game is dragged and slides it back out from behind the game).
-// Auto-Run and Auto-Gem (click switches, right-click for more), next check, Bob and Ad Claims, and ⋯ for the Tower menu.
+// (TowerDockService places it, parks it while the game is dragged and slides it back out from behind the game).
+// Auto-Run and Auto-Gem (click switches, right-click for more), next check, Bob and Ad Claims, the labs, quick actions
+// (relaunch a closed app, screenshot) and ⋯ for the Tower menu over the game.
 // No health dot or tier/wave/run: those are the phone's, for when it can't see the game; here the game is right there.
 // Colours: Project Rend's Dark theme (TowerPalette), the gem as on the phone.
 FloatingWindow {
     id: root
 
-    title:          TowerRailService.title
-    visible:        TowerRailService.wanted
-    implicitWidth:  TowerRailService.railWidth
+    title:          TowerDockService.title
+    visible:        TowerDockService.wanted
+    implicitWidth:  TowerDockService.dockWidth
     implicitHeight: 1017
     color:          "transparent" // the content slides in; TowerFrame's fill shows behind it meanwhile
 
@@ -48,7 +48,7 @@ FloatingWindow {
     readonly property var  run:      TowerService.run
     readonly property var  gem:      TowerService.gem
 
-    // Seconds, ticking while the rail shows (countdowns and run time).
+    // Seconds, ticking while the dock shows (countdowns and run time).
     property real now: Date.now() / 1000
     Timer {
         interval: 1000
@@ -73,7 +73,7 @@ FloatingWindow {
 
 
     // --- PARTS ---
-    component RailButton: Rectangle {
+    component DockButton: Rectangle {
         id: btn
         property string partKey: ""
         property var    part:    ({})
@@ -219,7 +219,6 @@ FloatingWindow {
         }
     }
 
-    // A one-click action at the bottom of the rail (⋯ and the quick actions): a glyph, brighter on hover.
     component Sep: Rectangle {
         width: 26; height: 1
         color: root.line
@@ -235,18 +234,18 @@ FloatingWindow {
     }
 
     // --- SLIDE ---
-    // Out from behind the game once the rail is at its spot. reveal runs 0 → 1 here and in TowerFrame (same timing,
-    // keep in step): the frame's outer edge moves out by the rail's width × reveal, and the content's edge follows it,
-    // so the rail is drawn exactly as far as the frame has grown.
-    readonly property int slideMs: 280
+    // Out from behind the game once the dock is at its spot. reveal runs 0 → 1 here and in TowerFrame (same timing,
+    // keep in step): the frame's outer edge moves out by the dock's width × reveal, and the content's edge follows it,
+    // so the dock is drawn exactly as far as the frame has grown.
+    readonly property int slideMs: 180
     property real reveal: 0
-    Component.onCompleted: root.reveal = TowerRailService.shown ? 1 : 0
+    Component.onCompleted: root.reveal = TowerDockService.shown ? 1 : 0
 
     Connections {
-        target: TowerRailService
+        target: TowerDockService
         function onShownChanged() {
             revealIn.stop()
-            if (TowerRailService.shown) revealIn.restart()
+            if (TowerDockService.shown) revealIn.restart()
             else root.reveal = 0
         }
     }
@@ -266,7 +265,7 @@ FloatingWindow {
         readonly property real drawn: root.width * root.reveal
         width:  root.width
         height: root.height
-        x:      TowerRailService.side === "left" ? root.width - drawn : drawn - root.width
+        x:      TowerDockService.side === "left" ? root.width - drawn : drawn - root.width
 
         Rectangle {
             anchors.fill: parent
@@ -278,7 +277,7 @@ FloatingWindow {
             anchors.topMargin: 12
             spacing:           6
 
-            RailButton {
+            DockButton {
                 partKey:   "run"
                 part:      root.run
                 icon:      Assets.towerAutoRestart
@@ -291,7 +290,7 @@ FloatingWindow {
 
             Sep {}
 
-            RailButton {
+            DockButton {
                 partKey:   "gem"
                 part:      root.gem
                 image:     Assets.towerGemGame
@@ -347,17 +346,18 @@ FloatingWindow {
         }
 
         // Quick actions, above ⋯
-        RailAction {
+        DockAction {
+            id: camera
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.bottom:       more.top
             anchors.bottomMargin: 8
             size:      root.buttonSize
             radius:    root.buttonRadius
             glyph:     "󰄀" // nf-md-camera
-            onClicked: TowerRailService.screenshotGame()
+            onClicked: TowerDockService.screenshotGame()
         }
 
-        // ⋯: the Tower menu, opened beside the rail
+        // ⋯: the dock's menu (DockMenu), over the game
         Rectangle {
             id: more
             width: root.buttonSize; height: root.buttonSize; radius: root.buttonRadius
@@ -366,53 +366,58 @@ FloatingWindow {
             anchors.bottomMargin: 10
             color: root.tile
             border.width: 1.25
-            border.color: towerMenu.open ? root.fg : root.line
+            border.color: root.menuOpen ? root.fg : moreHover.hovered ? root.label : root.line
+
+            HoverHandler { id: moreHover }
 
             Row {
                 anchors.centerIn: parent
                 spacing: 4
                 Repeater {
                     model: 3
-                    Rectangle { width: 4; height: 4; radius: 2; color: towerMenu.open ? root.fg : root.muted }
+                    Rectangle { width: 4; height: 4; radius: 2; color: root.menuOpen ? root.fg : root.muted }
                 }
+            }
+
+            // Rend or the Tower's Helium is closed: relaunch it from the menu's Apps.
+            Rectangle {
+                visible: TowerService.rendAddress === "" || TowerService.heliumAddress === ""
+                x:       parent.width - width - 5
+                y:       5
+                width:   6
+                height:  6
+                radius:  3
+                color:   root.amber
             }
 
             MouseArea {
                 anchors.fill: parent
                 cursorShape:  Qt.PointingHandCursor
-                onClicked:    towerMenu.open = !towerMenu.open
+                onClicked:    root.menuOpen = !root.menuOpen
             }
         }
     }
 
-    // Placed from the game's tile on its screen: the rail is at the screen edge, so the menu opens past the game's other
-    // side (over Rend), never over the game.
-    readonly property var _screen: {
-        let r = TowerRailService.rail
-        let m = r ? Hyprland.monitors.values.find(m => m.id === r.monitor) : null
-        return m ? (Quickshell.screens.find(s => s.name === m.name) ?? null) : null
-    }
-
     // --- LABS CARD ---
-    // Beside the rail over the game's edge, only while the pointer is on the rail's labs. Never takes input (empty
+    // Beside the dock over the game's edge, only while the pointer is on the dock's labs. Never takes input (empty
     // mask), so it can't catch a click meant for the game.
     PopupWindow {
         id: labsPopup
         readonly property int pad:  24 // room for the shadow
-        readonly property bool railRight: TowerRailService.side === "right"
+        readonly property bool dockRight: TowerDockService.side === "right"
 
         anchor.item:       labsSection
         anchor.edges:      Edges.Top | Edges.Left
-        anchor.gravity:    labsPopup.railRight ? (Edges.Bottom | Edges.Left) : (Edges.Bottom | Edges.Right)
+        anchor.gravity:    labsPopup.dockRight ? (Edges.Bottom | Edges.Left) : (Edges.Bottom | Edges.Right)
         anchor.adjustment: PopupAdjustment.Slide
-        anchor.rect: labsPopup.railRight ? Qt.rect(-6 + labsPopup.pad, -6 - labsPopup.pad, 1, 1)
+        anchor.rect: labsPopup.dockRight ? Qt.rect(-6 + labsPopup.pad, -6 - labsPopup.pad, 1, 1)
                                          : Qt.rect(labsSection.width + 6 - labsPopup.pad, -6 - labsPopup.pad, 1, 1)
 
         implicitWidth:  labsCard.width + labsPopup.pad * 2
         implicitHeight: labsCard.implicitHeight + labsPopup.pad * 2
         color:   "transparent"
         mask:    Region { item: null }
-        visible: labsHover.hovered && TowerRailService.shown && TowerSaveService.slots.length > 0
+        visible: labsHover.hovered && TowerDockService.shown && TowerSaveService.slots.length > 0 && !root.menuOpen
 
         onVisibleChanged: if (visible) labsIn.restart()
 
@@ -432,27 +437,61 @@ FloatingWindow {
             now: root.now
         }
 
-        // Out from behind the rail: a short slide away from it and a fade.
+        // Out from behind the dock: a short slide away from it and a fade.
         ParallelAnimation {
             id: labsIn
             NumberAnimation { target: labsCard; property: "opacity"; from: 0; to: 1; duration: 140; easing.type: Easing.OutCubic }
             NumberAnimation {
                 target: labsCard; property: "x"; duration: 140; easing.type: Easing.OutCubic
-                from: labsPopup.pad + (labsPopup.railRight ? 8 : -8); to: labsPopup.pad
+                from: labsPopup.pad + (labsPopup.dockRight ? 8 : -8); to: labsPopup.pad
             }
         }
     }
 
-    MenuSlot {
-        id: towerMenu
-        TheTowerMenu {
-            placeScreen: root._screen
-            placeAt: {
-                let l = TowerRailService.link, s = root._screen
-                if (l.linked !== true || !s) return null
-                let x = l.railLeft ? l.game.x + l.game.w + 10 : l.game.x - 450 - 10
-                return Qt.point(x - s.x, l.y - s.y)
-            }
+    // --- ⋯ MENU ---
+    // The bar's Tower menu in the dock's colours (DockMenu), over the game at its width, its bottom level with ⋯'s and
+    // as tall as the page. Closes on ⋯, a click anywhere else, or when the dock parks (the game being dragged).
+    property bool menuOpen: false
+
+    Connections {
+        target: TowerDockService
+        function onShownChanged() { if (!TowerDockService.shown) root.menuOpen = false }
+    }
+
+    PopupWindow {
+        id: menuPopup
+        readonly property var game: TowerDockService.link.game ?? null
+
+        anchor.window:     root
+        anchor.edges:      Edges.Top | Edges.Left
+        anchor.gravity:    Edges.Top | Edges.Right // grows up from ⋯'s bottom edge
+        anchor.adjustment: PopupAdjustment.None
+        // x: the game's left edge (past the dock on the left; the game's width back from it on the right).
+        // y: ⋯'s bottom edge.
+        anchor.rect: Qt.rect(TowerDockService.side === "left" ? root.width : -(menuPopup.game?.w ?? 0),
+                             more.y + more.height, 1, 1)
+
+        implicitWidth:  menuPopup.game?.w ?? 450
+        implicitHeight: Math.max(1, dockMenu.implicitHeight)
+        color:   "transparent"
+        visible: root.menuOpen && TowerDockService.shown && menuPopup.game !== null
+
+        DockMenu {
+            id: dockMenu
+            width:            menuPopup.width
+            height:           menuPopup.height
+            open:             menuPopup.visible
+            now:              root.now
+            onCloseRequested: root.menuOpen = false
+
+            HoverHandler { id: menuHover }
+        }
+
+        ClickAway {
+            active:        menuPopup.visible
+            key:           "towerdock-menu"
+            inside:        [menuHover, moreHover, FocusService.openContextMenu]
+            onClickedAway: root.menuOpen = false
         }
     }
 }

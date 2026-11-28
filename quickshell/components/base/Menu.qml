@@ -13,9 +13,6 @@ PanelWindow {
     // --- API ---
     property bool open:       false
     property var  anchorItem: null
-    // Instead of anchorItem: a point on placeScreen (screen-local) for menus opened from a window, not a layer.
-    property var  placeAt:     null
-    property var  placeScreen: null
     property int  menuWidth:  250
     // false: rows go edge-to-edge so hover fills the whole line.
     property bool padded:     true
@@ -35,7 +32,7 @@ PanelWindow {
     WlrLayershell.keyboardFocus: !root.visible ? WlrKeyboardFocus.None
                                : (root._takeKeys ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand)
 
-    screen: root.placeScreen ?? root.anchorItem?.QsWindow.window?.screen ?? null
+    screen: root.anchorItem?.QsWindow.window?.screen ?? null
 
     anchors {
         top:  true
@@ -66,11 +63,6 @@ PanelWindow {
     }
 
     function _placeUnderAnchor() {
-        if (root.placeAt) {
-            let w = root.screen?.width ?? Infinity
-            root._origin = Qt.point(Math.max(4, Math.min(root.placeAt.x, w - root.menuWidth - 4)), root.placeAt.y)
-            return
-        }
         if (!root.anchorItem) return
         let p = root.anchorItem.mapToItem(null, 0, root.anchorItem.height)
         let screenW = root.screen?.width ?? Infinity
@@ -89,7 +81,7 @@ PanelWindow {
     implicitWidth:  root.menuWidth
     implicitHeight: Math.max(1, (root.screen?.height ?? 1080) - root._origin.y)
     mask:           Region { item: menuRect }
-    visible:        open && _placed && (anchorItem !== null || placeAt !== null)
+    visible:        open && _placed && anchorItem !== null
     color:          "transparent"
 
     // --- CLOSING ---

@@ -2,7 +2,7 @@
 pragma Singleton
 import QtQuick
 
-// The Tower's desktop pieces (rail, frame, menu sheet) wear Project Rend's "Dark" theme, the one used in Rend beside
+// The Tower's desktop pieces (dock, frame, menu sheet) wear Project Rend's "Dark" theme, the one used in Rend beside
 // the game. Source: Rend's app.asar, dist-services/types/theme.js, DEFAULT_THEMES.dark (read 2026-11-28); re-check
 // there if Rend restyles. Rend's --radius is .5rem (8 px), the same as Theme.cornerRadius.
 QtObject {

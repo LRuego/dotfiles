@@ -105,13 +105,11 @@ Singleton {
         function onDaemonChanged(active) {
             root._post({ source: "The Tower", title: active ? "Service started" : "Service stopped", icon: Assets.theTower, timeout: 1500 })
         }
-        function onSequenceFailed(fix, reason) {
-            root._post({ source: "The Tower", title: (fix ? "Layout fix" : "Launch") + " failed", body: reason,
-                         icon: Assets.theTower, timeout: 4000 })
+        function onLaunchFailed(reason) {
+            root._post({ source: "The Tower", title: "Launch failed", body: reason, icon: Assets.theTower, timeout: 4000 })
         }
-        function onSequenceDone(fix, workspace, warning) {
-            root._post({ source: "The Tower", title: fix ? "Layout fixed" : `Ready on workspace ${workspace}`, body: warning,
-                         icon: Assets.theTower, timeout: 2500 })
+        function onLaunchDone(workspace) {
+            root._post({ source: "The Tower", title: `Ready on workspace ${workspace}`, icon: Assets.theTower, timeout: 2500 })
         }
         function onServiceToggleFailed(action, error) {
             root._post({ source: "The Tower", title: `Couldn't ${action} ${TowerService.serviceName}`, body: error,

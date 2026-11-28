@@ -1,47 +1,55 @@
 # components/tower
 
-The Tower rail on the desktop: the phone remote's rail (towersuite's `towerlink/`, context in its `REMOTE.md`), as a
-real window beside Waydroid with one border around both. Built 2026-11-25 as a tile; rebuilt 2026-11-28 as a floating
-window on the game's screen-edge side that follows the game when it's dragged. Switch: `towerRail` in
-`core/UserConfig.qml` (width `towerRailWidth`, 44).
+The Tower dock on the desktop: the phone remote's rail (towersuite's `towerlink/`, context in its `REMOTE.md`), as a
+real window beside Waydroid with one border around dock, game and Rend's group. Built 2026-11-25 as a tile; rebuilt 2026-11-28 as a floating
+window on the game's screen-edge side that follows the game when it's dragged. Switch: `towerDock` in
+`core/UserConfig.qml` (width `towerDockWidth`, 44).
 
 | File | What |
 |---|---|
-| `TowerRail.qml` | the rail window (`FloatingWindow`, title "Tower Rail"): Auto-Run and Auto-Gem (click switches, right-click: switch, Run now, Dry run, Open log; red border on an error, amber while waiting), next check, Bob and Ad Claims today, ⋯ for the Tower menu. No health dot or tier/wave/run (the phone's, for when it can't see the game) (opens past the game's other side, never over it); the slide out from behind the game |
-| `LabRing.qml` | one lab slot on the rail: a ring filling (Rend's green) with the current level's progress, the level inside, time left under it (`1d10`, `21h32`, `12m`); an empty slot is a dashed ring + "empty" |
-| `LabsCard.qml` | the hover card (a `PopupWindow` beside the rail over the game's edge, only while the pointer is on the rail's labs, never takes input): Rend's "Current Labs" trimmed: name + `Lv n / max`, `31% · 4×` (speed in amber), green bar, finish date + time left; empty slot = dashed row "Empty slot · Slot n" |
+| `TowerDock.qml` | the dock window (`FloatingWindow`, title "Tower Dock"): Auto-Run and Auto-Gem (click switches, right-click: switch, Run now, Dry run, Open log; red border on an error, amber while waiting), next check, Bob and Ad Claims today, the labs, quick actions, and ⋯ for the dock's menu over the game. No health dot or tier/wave/run (the phone's, for when it can't see the game); the slide out from behind the game |
+| `LabRing.qml` | one lab slot on the dock: a ring filling (Rend's green) with the current level's progress, the level inside, time left under it (`1d10`, `21h32`, `12m`); an empty slot is a dashed ring + "empty" |
+| `LabsCard.qml` | the hover card (a `PopupWindow` beside the dock over the game's edge, only while the pointer is on the dock's labs, never takes input): Rend's "Current Labs" trimmed: name + `Lv n / max`, `31% · 4×` (speed in amber), green bar, finish date + time left; empty slot = dashed row "Empty slot · Slot n" |
 | `IconCaption.qml` | text with an icon before it, a fixed size (14 px) centred on the text (the flask, `Assets.towerFlask`) |
 | `../../services/tower/TowerSaveService.qml` | towersave's `save.json` (for now the lab slots) (`UserConfig.towerSaveFile`): `slots`, `progress(slot, now)`, `secondsLeft(slot, now)` |
-| `RailAction.qml` | a quick action above ⋯ (glyph button, brighter on hover). Now: 󰄀 screenshot the game → satty (`TowerRailService.screenshotGame()`: `grim` of Waydroid's window, satty decides copy/save/annotate, like SUPER+SHIFT+S) |
+| `DockAction.qml` | a quick action above ⋯ (glyph or app logo, brighter on hover). Relaunch: the logo of Project Rend or the Tower's Helium while it's closed, dashed like an empty lab slot (click: Launch, which opens whatever is missing). 󰄀 screenshot the game → satty (`TowerDockService.screenshotGame()`: `grim` of Waydroid's window, satty decides copy/save/annotate, like SUPER+SHIFT+S) |
+| `DockMenu.qml` | ⋯'s menu, one file (its header, script page and log are inline components at the end): the bar's Tower menu in the dock's colours, over the game at its width, bottom level with ⋯ (a `PopupWindow`; closes on ⋯, a click elsewhere, or a drag). Main page: The Tower (icon: start/stop towerd, ▶: Launch) and the scripts (left click: switch, right click / Shift: its page). Script page: back, ▶ run now (right click: dry run), Today / All, the live log (Debug), Open log. Wording shared with the bar menu (`lib/towerScripts.js`, `lib/towerLog.js`) |
 | `../../core/TowerPalette.qml` | Project Rend's "Dark" theme (from Rend's `dist-services/types/theme.js`), so the Tower pieces match Rend beside the game rather than the desktop's Tokyo Night; what each colour is used for |
-| `TowerFrame.qml` | one border around rail + Waydroid while they're linked: a bottom layer (`quickshell-towerframe`) under the windows, so it only shows in the gaps; fills the seam with the rail's colour; grows out from the game's edge with the slide; never takes clicks |
-| `../../services/tower/TowerRailService.qml` | follows the game: picks the rail's side, asks `hyprland.lua` for room, parks the rail during a drag, moves it to its spot, snaps it back, tags Waydroid while linked; IPC target `towerrail` (`place`, `status`) |
-| `../base/Menu.qml` | `placeAt` + `placeScreen`: open a menu at a screen point (the rail is a window, not a layer, so `anchorItem` can't place it) |
-| `hypr/hyprland.lua` | rules `tower-rail` (floating, opens on `special:towerrail`, no border/shadow/blur) and `tower-tile` (tag → Waydroid's border transparent); `tower_rail_room` (the room); Waydroid's locked width (450) |
+| `TowerFrame.qml` | one border around dock + Waydroid + Rend's group while they're linked: a bottom layer (`quickshell-towerframe`) under the windows, so it only shows in the gaps; fills the gaps with the dock's colour; grows out from the game's edge with the slide; never takes clicks |
+| `../../services/tower/TowerDockService.qml` | follows the game: picks the dock's side, asks `hyprland.lua` for room, parks the dock during a drag, moves it to its spot, snaps it back, tags Waydroid while linked and Rend's group while it shares the game's workspace; IPC target `towerdock` (`place`, `status`) |
+| `hypr/hyprland.lua` | rules `tower-dock` (floating, opens on `special:towerdock`, no border/shadow/blur), `tower-rend` (Rend opens on workspace 5 as a group), `tower-tile` (tag → Waydroid's border transparent) and `tower-group` (tag → no tab bar, border or shadow); `waydroid` (floating, workspace 5); `tower_layout` (the room and the game's spot) |
 
 ## How it fits together
 - **The hard constraint:** Android's screen follows the Waydroid window's size, and towerd's templates, the run
-  tracker's digits and Bob's orbit are matched at **450×1017**. So the rail is never a tile: a split would resize
-  the game. Dragging the game re-tiles it (a transient resize Hyprland does on any drop), and the width is fixed back.
-- **Side:** while Waydroid is a full-height column at an edge of its workspace, the rail goes on the edge side: game
-  on the left edge → rail on its left, right edge → right. Stacked, in the middle or alone: no rail.
-- **Room:** `tower_rail_room(workspace, side, room)` in `hyprland.lua` widens that workspace's outer gap on that
-  side by rail + seam (44 + 14), re-sets `general.gaps_out` (same value) so the visible workspace is laid out again
-  at once, and queues the locked-width fix (a gap change resizes both tiles by the split ratio). Saved in
-  `~/.local/state/quickshell/tower-rail-room` (`5 left 58`), so a Hyprland reload keeps it. Side `""` removes it
-  (Waydroid closed, rail switched off, no edge).
-- **Parking:** the rail opens on `special:towerrail` (never shown) and goes back there while the game is dragged
-  (Waydroid reports `floating` only during a drag), fullscreen, or being laid out by the Tower menu.
-- **Dragging the game:** pick-up parks the rail at once; while dragging, the room moves to the half of the screen
-  the game is over, so the drop already lands with it. After the drop holds still: room on the final side, width
-  fix, rail moved next to the game (workspace, size, position), then it slides out (`reveal` 0 → 1, 280 ms, in
-  both `TowerRail` and `TowerFrame`).
-- **Dragging the rail:** it's floating, so nothing re-tiles; once SUPER is up and it holds still, it's moved back
+  tracker's digits and Bob's orbit are matched at **450×1017**. So the game is never a tile: tiling resizes tiles on
+  every window change, and every resize is one for Android. Waydroid floats (the `waydroid` rule) at the game's size.
+- **Layout:** `tower_layout(workspace, side, dock, game, address)` in `hyprland.lua` widens that side's outer gap to
+  hold the dock's strip and the game (plus a tile seam), so the tiles (Rend's group, anything else) fill the rest, and
+  with an address puts Waydroid at its spot (resized only if it's off, before the move). It reads the monitor's size,
+  scale and reserved area, the gaps and the border itself, so nothing about the monitor is hard-coded; the game's width
+  comes from `towerWaydroidWidth`. Saved in `~/.local/state/quickshell/tower-layout` (`5 left 58 450`), so a Hyprland
+  reload keeps the room. Side `""` removes it (Waydroid closed).
+- **Side:** whichever half of the monitor the game is on; after a Quickshell reload it keeps that side. The dock goes
+  on the screen-edge side of the game: `[dock][game][Rend]`, or `[Rend][game][dock]`. With the dock switched off the
+  room holds just the game.
+- **Rend's group:** nothing lays it out: `tower-rend` opens Rend on the game's workspace as a group, it tiles into
+  the room's other side, and Launch focuses Rend before starting Helium so Helium opens inside the group
+  (`group:add` if it didn't). While it shares the game's workspace (dock switched on), every member wears
+  `towergroup`: no tab bar, border or shadow, so the frame takes it in; SUPER + TAB still switches. Opening, closing
+  or regrouping it never moves the game. Dragged out of the group, a window is left where you put it.
+- **Parking:** the dock opens on `special:towerdock` (never shown) and goes back there while the game is dragged or
+  fullscreen.
+- **Dragging the game:** SUPER-drag (it's floating, so nothing splits or re-tiles). Off its spot with SUPER down the
+  dock parks, and the room follows the half of the screen the game is over, live: Rend moves out of the way and the
+  game drops into the empty slot. Once SUPER is up and it holds still, `tower_layout` snaps it to its spot (no
+  resize), and the dock beside it in the same call, the moment SUPER comes up; the dock slides out (`reveal` 0 → 1, 180 ms, in both `TowerDock` and
+  `TowerFrame`).
+- **Dragging the dock:** it's floating, so nothing re-tiles; once SUPER is up and it holds still, it's moved back
   (Hyprland animates the snap). Made a tile by hand, it's floated again at once.
-- **Polling:** geometry changes send no Hyprland event, so clients are re-read every second while the rail is up,
+- **Polling:** geometry changes send no Hyprland event, so clients are re-read every second while Waydroid is open,
   every 120 ms while SUPER is held (`InputService.superHeld`) or a move is settling. Nothing acts while SUPER is down
-  except the pick-up.
-- **One border:** while linked, Waydroid wears the `towertile` tag (transparent border, no shadow); the rail never has
+  except the drag.
+- **One border:** while linked, Waydroid wears the `towertile` tag (transparent border, no shadow); the dock never has
   its own. TowerFrame draws the ring.
 
 ## Labs
@@ -49,13 +57,13 @@ window on the game's screen-edge side that follows the game when it's dragged. S
   `speed`, `endAt` with the speed already in; an empty slot is `{slot, idle: true}`). Progress now is that level's
   progress carried on at the slot's pace; the times count down from `endAt`, so they're live between saves.
 - Labs auto-queue: a finished level starts the next one, so there's no "done" state; a slot is either running or
-  empty (nothing queued, e.g. maxed or unaffordable), and the rail doesn't say why.
-- Names only in the card (the rail is too narrow); the card follows Rend's Current Labs component (no costs, nothing
+  empty (nothing queued, e.g. maxed or unaffordable), and the dock doesn't say why.
+- Names only in the card (the dock is too narrow); the card follows Rend's Current Labs component (no costs, nothing
   "to max"). Reading `save.json` is part of the interface listed in towersuite's README, "Used by Quickshell".
 
 ## Findings (Hyprland 0.56, Lua config)
 - Dispatches are Lua: `hyprctl dispatch 'hl.dsp.cursor.move({ x = 1, y = 2 })'`; a `function() … end` string runs
-  in the config's Lua state, so globals it defines (`tower_rail_room`) can be called that way. `io` and `os` exist.
+  in the config's Lua state, so globals it defines (`tower_layout`) can be called that way. `io` and `os` exist.
 - A runtime `hl.workspace_rule` registers at once but only applies when that workspace is laid out again: switching
   to it, a window moving in or out, or `hl.config` setting any value (visible workspaces only).
 - Dragging a tiled window floats it for the drag (`floating: true` in `hyprctl clients`); the drop re-tiles it beside
@@ -67,7 +75,7 @@ window on the game's screen-edge side that follows the game when it's dragged. S
   default: use a tag + window rule (what `tower-tile` does).
 - Quickshell windows have class `org.quickshell`. A new `components/` folder needs one more reload before
   `qs.components.<name>` resolves.
-- Adding a new inline `component` to `TowerRail.qml` failed on hot reload ("X is not a type" at its declaration, even
+- Adding a new inline `component` to `TowerDock.qml` failed on hot reload ("X is not a type" at its declaration, even
   empty, 2026-11-28); the same thing as its own file loaded at once. New pieces go in their own files.
 
 ## Testing safely
@@ -75,15 +83,16 @@ window on the game's screen-edge side that follows the game when it's dragged. S
   `adb shell wm size` (expect 450x1017) before and after anything that touches the Tower workspace.
 - Rehearse layout changes with stand-ins (`qs -p` with `FloatingWindow`s shaped like Rend and Waydroid) on an empty
   workspace. Runtime window rules don't route them there, so they open on the focused workspace: move them off at once.
-- Safe to drive: `qs ipc call towerrail place` (park, then back with the slide), SUPER-dragging the rail (snap-back).
-- `qst` (qs-test skill) for clicks and shots; only click the rail's own buttons, and left-click Auto-Run/Auto-Gem
+- Safe to drive: `qs ipc call towerdock place` (park, then back with the slide), SUPER-dragging the dock (snap-back).
+- `qst` (qs-test skill) for clicks and shots; only click the dock's own buttons, and left-click Auto-Run/Auto-Gem
   only when you mean to switch them.
 
 ## Next (to test together; also in `dotfiles/TODO.md`)
-1. Drag the game to the other edge and back (the rail's left side hasn't run on the real game yet).
+1. Drag the game to the other edge and back (the dock's left side hasn't run on the real game yet).
 2. No bar on the Tower workspace (or the Tower on a special workspace like Discord's). Hiding the bar changes the
    reserved space, so Waydroid gets taller unless the gaps make up for it.
 3. A new Waydroid size using the freed height: towerd re-checked at that size (Retry/Resume/Ad Claim templates, run
    tracker digits, Bob's orbit centre y 309, the New session OCR). Then `towerWaydroidWidth` and `hyprland.lua`.
-4. No padding on the Tower workspace: the base gaps are in `tower_rail_room`'s rule for that workspace.
-5. The rail through a Waydroid restart: it should close with Waydroid, open parked, and come back after the layout fix.
+4. No padding on the Tower workspace: the base gaps are in `tower_layout`'s rule for that workspace.
+5. The dock through a Waydroid restart: it should close with Waydroid, open parked, and come back once Waydroid is tiled again.
+6. A real Launch with Helium closed: it should open inside Rend's group (or join it through `group:add`).

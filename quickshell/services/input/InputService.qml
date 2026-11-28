@@ -33,12 +33,13 @@ Item {
     })
 
     // --- POINTER CLICKS ---
-    // Fires on any mouse button press anywhere, while at least one caller wants it (see watchPointer).
+    // Fire on any mouse button press / release anywhere, while at least one caller wants them (see watchPointer).
     signal pointerPressed()
+    signal pointerReleased()
     property int  _pointerUsers:    0
     property var  _pointerWatchers: []
 
-    // Ref-counted: mice are only watched while something (an open click-through menu) needs clicks.
+    // Ref-counted: mice are only watched while something needs clicks (an open click-through menu, a Tower drag).
     function watchPointer(on) {
         root._pointerUsers = Math.max(0, root._pointerUsers + (on ? 1 : -1))
         if (root._pointerUsers > 0 && root._pointerWatchers.length === 0 && !pointerDiscover.running) {
@@ -61,16 +62,16 @@ Item {
         }
     }
 
-    // Only button presses get through grep, so pointer motion never reaches QML. evtest is the process itself (exec), so
-    // when it's killed grep sees EOF and exits too; a plain pipeline would leave both behind.
+    // Only button presses and releases get through grep, so pointer motion never reaches QML. evtest is the process
+    // itself (exec), so when it's killed grep sees EOF and exits too; a plain pipeline would leave both behind.
     Component {
         id: pointerWatcher
         Process {
             property string devicePath: ""
             running: true
-            command: ["bash", "-c", 'exec stdbuf -oL evtest "$1" 2>/dev/null > >(grep --line-buffered -E "BTN_(LEFT|RIGHT|MIDDLE)\\), value 1")', "bash", devicePath]
+            command: ["bash", "-c", 'exec stdbuf -oL evtest "$1" 2>/dev/null > >(grep --line-buffered -E "BTN_(LEFT|RIGHT|MIDDLE)\\), value [01]$")', "bash", devicePath]
             stdout: SplitParser {
-                onRead: line => root.pointerPressed()
+                onRead: line => line.endsWith("value 0") ? root.pointerReleased() : root.pointerPressed()
             }
         }
     }

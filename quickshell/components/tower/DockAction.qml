@@ -1,8 +1,8 @@
-// components/tower/RailAction.qml
+// components/tower/DockAction.qml
 import QtQuick
 import qs.core
 
-// A one-click action on the Tower rail (the quick actions above ⋯): a glyph in a button, brighter on hover.
+// A one-click action on the Tower dock (the quick actions above ⋯): a glyph in a button, brighter on hover.
 Rectangle {
     id: root
 

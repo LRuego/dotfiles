@@ -5,7 +5,7 @@ import QtQuick.Shapes
 import qs.core
 import qs.services.tower
 
-// One lab slot on the rail: a ring filling with the current level's progress, the level inside, the time left under
+// One lab slot on the dock: a ring filling with the current level's progress, the level inside, the time left under
 // it. An empty slot is a dashed ring and "empty". Names live in the hover card (LabsCard).
 Item {
     id: root
@@ -21,7 +21,7 @@ Item {
     implicitWidth:  58
     implicitHeight: 54
 
-    // "1d10", "21h32", "12m": short enough for the rail.
+    // "1d10", "21h32", "12m": short enough for the dock.
     function shortLeft(s) {
         s = Math.max(0, Math.floor(s))
         let d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60)
