@@ -351,7 +351,7 @@ Item {
                 let win = found.waydroid
                 root._place(win.address)
                 // Full UI only, so bring the game to the front.
-                if (!/^waydroid\./i.test(win["class"])) Quickshell.execDetached(["waydroid", "app", "launch", root.towerPackage])
+                if (!/^waydroid\./i.test(win["class"])) root._towerFront()
                 root._startRend()
             } else if (found.rend) {
                 root._startWaydroid()
@@ -362,12 +362,17 @@ Item {
         })
     }
 
+    // Game to the front inside the full UI (adb), never `waydroid app launch`: that gives the game its own window.
+    function _towerFront() {
+        Quickshell.execDetached([Quickshell.shellPath("scripts/tower_front.sh"), root.towerPackage])
+    }
+
     function _startWaydroid() {
         root._step("Starting Waydroid")
         if (!root._findWaydroid()) Quickshell.execDetached(["waydroid", "show-full-ui"])
         root._waitFor("Waydroid", 90000, () => root._findWaydroid(), (win) => {
             root._place(win.address)
-            Quickshell.execDetached(["waydroid", "app", "launch", root.towerPackage])
+            root._towerFront()
             root._startRend()
         })
     }
