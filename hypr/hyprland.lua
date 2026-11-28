@@ -85,7 +85,7 @@ hl.config({
 
 local accentGradient = { colors = { "rgba(7aa2f7ee)", "rgba(c0caf5ee)" }, angle = 45 }
 local inactiveBorder = "rgba(595959aa)"
-local gaps_out       = { top = 15, right = 20, bottom = 20, left = 20 } -- the Tower rail's room adds to one side (below)
+local gaps_out       = { top = 15, right = 20, bottom = 20, left = 20 } -- the Tower dock's room adds to one side (below)
 
 -- Refer to https://wiki.hypr.land/Configuring/Basics/Variables/
 hl.config({
@@ -438,31 +438,42 @@ hl.window_rule({
     center = true,
 })
 
--- Waydroid: full UI "Waydroid" and app windows "waydroid.<package>", opened on workspace 5 without switching to it
+-- Waydroid: full UI "Waydroid" and app windows "waydroid.<package>", opened on workspace 5 without switching to it.
+-- Floating: Quickshell places it at the game's size beside the tiles (tower_layout below), so tiling never resizes it.
 hl.window_rule({
     name           = "waydroid",
     match          = { class = "^[Ww]aydroid(\\..*)?$" },
     workspace      = "5 silent",
+    float          = true,
     group          = "deny",
     suppress_event = "maximize",
 })
 
--- The Tower rail (Quickshell): a floating window beside the game, on its screen-edge side, never a tile (a split would
--- change Waydroid's size, and Android's screen follows it). Opens on a special workspace nobody shows; Quickshell
--- (TowerRailService.qml) moves it next to the game once the room for it is there (tower_rail_room below) and parks
--- it there again while the game is dragged.
+-- Project Rend: beside the game on the same workspace, opened as a group so the Tower's Helium can join it (Quickshell
+-- focuses Rend before starting Helium; TowerService.qml). Keep the workspace in step with towerWorkspace in UserConfig.
 hl.window_rule({
-    name         = "tower-rail",
-    match        = { class = "^org\\.quickshell$", title = "^Tower Rail$" },
-    float        = true,
-    workspace    = "special:towerrail silent",
-    group        = "deny",
-    border_color = "rgba(00000000) rgba(00000000)", -- Quickshell draws one border around rail and game (TowerFrame.qml)
-    no_shadow    = true,
-    no_blur      = true, -- the rail is transparent while it slides out
+    name      = "tower-rend",
+    match     = { class = "^rendapp$" },
+    workspace = "5 silent",
+    group     = "set",
 })
 
--- Waydroid beside the rail: no border of its own either. A tag, so taking it off brings the configured border back.
+-- The Tower dock (Quickshell): a floating window beside the game, on its screen-edge side, never a tile (a split would
+-- change Waydroid's size, and Android's screen follows it). Opens on a special workspace nobody shows; Quickshell
+-- (TowerDockService.qml) moves it next to the game once the room for it is there (tower_layout below) and parks
+-- it there again while the game is dragged.
+hl.window_rule({
+    name         = "tower-dock",
+    match        = { class = "^org\\.quickshell$", title = "^Tower Dock$" },
+    float        = true,
+    workspace    = "special:towerdock silent",
+    group        = "deny",
+    border_color = "rgba(00000000) rgba(00000000)", -- Quickshell draws one border around dock and game (TowerFrame.qml)
+    no_shadow    = true,
+    no_blur      = true, -- the dock is transparent while it slides out
+})
+
+-- Waydroid beside the dock: no border of its own either. A tag, so taking it off brings the configured border back.
 hl.window_rule({
     name         = "tower-tile",
     match        = { tag = "towertile" },
@@ -470,12 +481,18 @@ hl.window_rule({
     no_shadow    = true, -- the shadow fills the box behind the border and would hide Quickshell's
 })
 
+-- Rend's group beside the game: no decorations (tab bar, border, shadow), so the frame goes round it too. SUPER + TAB
+-- still switches the group. Only Waydroid keeps a (transparent) border: taking it off would change the game's size.
+hl.window_rule({
+    name     = "tower-group",
+    match    = { tag = "towergroup" },
+    decorate = false,
+})
+
 -- Locked tile widths: tiled windows ignore size rules, so these are resized back after every window change
 local locked_widths = {
     -- Steam Friends List: 20% of its monitor
     { class = "^[Ss]team$", title = "^Friends List$", width = function(w) return math.floor(w.monitor.width * 0.2) end },
-    -- The Tower: keep in step with towerWaydroidWidth in quickshell/core/UserConfig.qml (Auto-Run matches at this size)
-    { class = "^[Ww]aydroid", width = function() return 450 end },
 }
 
 local function locked_width(w)
@@ -524,50 +541,111 @@ for _, ev in ipairs({ "window.open", "window.close", "window.destroy", "window.m
 end
 queue_fix_locked_widths()
 
--- The Tower rail's room: the game's workspace gets a wider outer gap on the rail's side (rail width + one tile seam),
--- so the floating rail sits there without covering anything. Quickshell calls tower_rail_room(workspace, side, room)
--- through hyprctl (side "" takes it away); kept in a state file so a reload brings it back. A gap change resizes both
--- tiles by the split ratio, so the locked widths are fixed again right after.
-local tower_room_file = os.getenv("HOME") .. "/.local/state/quickshell/tower-rail-room"
-local tower_room      = { workspace = nil, side = "", room = 0 }
+-- The Tower's layout (Quickshell's TowerDockService.qml decides the side and when): Waydroid floats at the game's size
+-- against one side of its workspace, the dock beside it at the screen edge, and the workspace's outer gap on that side
+-- is widened to hold both, so the tiles (Rend's group, anything else) fill the rest. The game is never a tile: Android's
+-- screen follows Waydroid's window, and a re-tile would resize the game.
+-- tower_layout(workspace, side, dock, game, address, dock_address): side "left" | "right" ("" takes the room away);
+-- dock: the dock's strip (0 while it's off); game: the game's width; address: Waydroid's, to move it to its spot (nil
+-- while it's being dragged, so only the room moves); dock_address: the dock's, moved beside it in the same go. Monitor size, scale, reserved area, gaps and border are read here. Kept in a state
+-- file so a reload brings the room back.
+local tower_file = os.getenv("HOME") .. "/.local/state/quickshell/tower-layout"
+local tower      = { workspace = nil, side = "", dock = 0, game = 0 }
 
-local function tower_room_gaps(side, room)
-    local g = { top = gaps_out.top, right = gaps_out.right, bottom = gaps_out.bottom, left = gaps_out.left }
-    if side == "left" or side == "right" then g[side] = g[side] + room end
-    return g
+-- A config value that may be a number or a { top, right, bottom, left } table.
+local function tower_num(v, key)
+    if type(v) == "table" then return tonumber(v[key]) or 0 end
+    return tonumber(v) or 0
 end
 
-local function tower_room_apply(workspace, side, room)
-    if tower_room.workspace and tower_room.workspace ~= workspace then
-        hl.workspace_rule({ workspace = tostring(tower_room.workspace), gaps_out = gaps_out })
+-- The game's spot and the room's gap on the workspace's monitor, or nil.
+local function tower_geometry(workspace, side, dock, game)
+    local ws  = workspace and hl.get_workspace(workspace)
+    local mon = ws and ws.monitor
+    if not mon or (side ~= "left" and side ~= "right") then return nil end
+    local border   = tower_num(hl.get_config("general.border_size"))
+    local seam     = 2 * tower_num(hl.get_config("general.gaps_in"), side)
+    local reserved = type(mon.reserved) == "table" and mon.reserved or {}
+    local width    = mon.width / mon.scale
+    local height   = mon.height / mon.scale
+    local top      = (reserved.top or 0) + gaps_out.top
+    local edge     = (reserved[side] or 0) + gaps_out[side] + dock -- screen edge to the game's box
+    local x        = side == "left" and mon.x + edge + border or mon.x + width - edge - border - game
+    return {
+        gap = gaps_out[side] + dock + game + 2 * border + seam,
+        x   = math.floor(x),
+        y   = math.floor(mon.y + top + border),
+        w   = game,
+        h   = math.floor(height - top - (reserved.bottom or 0) - gaps_out.bottom - 2 * border),
+    }
+end
+
+local function tower_apply(workspace, side, dock, game)
+    if tower.workspace and tower.workspace ~= workspace then
+        hl.workspace_rule({ workspace = tostring(tower.workspace), gaps_out = gaps_out })
     end
-    if workspace then hl.workspace_rule({ workspace = tostring(workspace), gaps_out = tower_room_gaps(side, room) }) end
-    tower_room = { workspace = workspace, side = side, room = room }
+    local geo = tower_geometry(workspace, side, dock, game)
+    if workspace then
+        local g = { top = gaps_out.top, right = gaps_out.right, bottom = gaps_out.bottom, left = gaps_out.left }
+        if geo then g[side] = geo.gap end
+        hl.workspace_rule({ workspace = tostring(workspace), gaps_out = g })
+    end
+    tower = { workspace = workspace, side = side, dock = dock, game = game }
+    return geo
 end
 
-function tower_rail_room(workspace, side, room)
+function tower_layout(workspace, side, dock, game, address, dock_address)
     workspace = tonumber(workspace)
-    room      = tonumber(room) or 0
+    dock      = tonumber(dock) or 0
+    game      = tonumber(game) or 0
     if side ~= "left" and side ~= "right" then side = "" end
-    local changed = workspace ~= tower_room.workspace or side ~= tower_room.side or room ~= tower_room.room
-    if changed then
-        tower_room_apply(workspace, side, room)
-        local f = io.open(tower_room_file, "w")
+    local geo
+    if workspace ~= tower.workspace or side ~= tower.side or dock ~= tower.dock or game ~= tower.game then
+        geo = tower_apply(workspace, side, dock, game)
+        local f = io.open(tower_file, "w")
         if f then
-            f:write(string.format("%s %s %d\n", workspace or "", side == "" and "-" or side, room))
+            f:write(string.format("%s %s %d %d\n", workspace or "", side == "" and "-" or side, dock, game))
             f:close()
         end
         hl.config({ general = { gaps_out = gaps_out } }) -- same value, but it lays the visible workspaces out again
+    else
+        geo = tower_geometry(workspace, side, dock, game)
     end
-    queue_fix_locked_widths()
+    local win = geo and address and hl.get_window("address:" .. address)
+    if win then
+        local sel = "address:" .. address
+        if not win.floating then hl.dispatch(hl.dsp.window.float({ window = sel, action = "enable" })) end
+        -- Resize only when it's off (every resize is one for Android too), and before the move, or the move is clamped.
+        if win.size.x ~= geo.w or win.size.y ~= geo.h then
+            hl.dispatch(hl.dsp.window.resize({ window = sel, x = geo.w, y = geo.h }))
+        end
+        if win.at.x ~= geo.x or win.at.y ~= geo.y then
+            hl.dispatch(hl.dsp.window.move({ window = sel, x = geo.x, y = geo.y }))
+        end
+    end
+    -- The dock in the same go, so it lands with the game: in the room's strip at the screen-edge side of the game. Sized
+    -- and placed first, then brought onto the workspace (it comes from its hidden parking one), so it appears at its spot
+    -- instead of flying over from where it was.
+    local bar = win and dock > 0 and dock_address and hl.get_window("address:" .. dock_address)
+    if bar then
+        local sel = "address:" .. dock_address
+        local x   = side == "left" and geo.x - dock or geo.x + geo.w
+        if bar.size.x ~= dock or bar.size.y ~= geo.h then
+            hl.dispatch(hl.dsp.window.resize({ window = sel, x = dock, y = geo.h }))
+        end
+        hl.dispatch(hl.dsp.window.move({ window = sel, x = x, y = geo.y }))
+        if not bar.workspace or bar.workspace.id ~= workspace then
+            hl.dispatch(hl.dsp.window.move({ window = sel, workspace = tostring(workspace), follow = false }))
+        end
+    end
 end
 
 do
-    local f = io.open(tower_room_file, "r")
+    local f = io.open(tower_file, "r")
     if f then
-        local workspace, side, room = (f:read("l") or ""):match("^(%d+) (%S+) (%d+)$")
+        local workspace, side, dock, game = (f:read("l") or ""):match("^(%d+) (%S+) (%d+) (%d+)$")
         f:close()
-        if workspace then tower_room_apply(tonumber(workspace), side == "-" and "" or side, tonumber(room)) end
+        if workspace then tower_apply(tonumber(workspace), side == "-" and "" or side, tonumber(dock), tonumber(game)) end
     end
 end
 
