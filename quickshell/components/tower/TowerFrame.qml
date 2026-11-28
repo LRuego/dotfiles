@@ -10,7 +10,7 @@ import qs.services.tower
 // One border around the Tower dock, Waydroid and Rend's group while they sit side by side (the dock never has a border
 // of its own; Waydroid's is transparent through the "tower-tile" tag, the group has no decorations through "tower-group",
 // both rules in hyprland.lua). A bottom layer under the windows, so it only shows in the gaps: the ring and the gaps
-// between the windows, painted in the dock's colour. Never takes clicks. When the dock comes back it grows out from
+// between the windows, painted in the dock's color. Never takes clicks. When the dock comes back it grows out from
 // the game's edge with TowerDock's slide.
 PanelWindow {
     id: root
@@ -23,13 +23,13 @@ PanelWindow {
     readonly property bool shown:   link.linked === true && link.monitor === root.modelData.name
                                     && root.monitor?.activeWorkspace?.id === link.workspace
 
-    // Keep in step with hyprland.lua: general.border_size, decoration.rounding, the border colours.
+    // Keep in step with hyprland.lua: general.border_size, decoration.rounding, the border colors.
     readonly property int   borderSize: 2
     readonly property int   rounding:   4
     readonly property color activeA:    "#ee7aa2f7"
     readonly property color activeB:    "#eec0caf5"
     readonly property color inactive:   "#aa595959"
-    readonly property color dockBg:     TowerPalette.background // TowerDock's bg
+    readonly property color dockBg:     DockTheme.background // TowerDock's bg
 
     WlrLayershell.layer:     WlrLayer.Bottom
     WlrLayershell.namespace: "quickshell-tower-frame"
@@ -39,28 +39,8 @@ PanelWindow {
     mask:    Region {}
     visible: root.shown
 
-    // reveal 0 → 1 as the dock slides out (TowerDock's timing, keep in step).
+    // 0 → 1 as the dock slides out: TowerDock's own reveal (shell.qml binds it), so both move as one.
     property real reveal: 0
-    Component.onCompleted: root.reveal = TowerDockService.shown ? 1 : 0
-
-    Connections {
-        target: TowerDockService
-        function onShownChanged() {
-            revealIn.stop()
-            if (TowerDockService.shown) revealIn.restart()
-            else root.reveal = 0
-        }
-    }
-
-    NumberAnimation {
-        id:       revealIn
-        target:   root
-        property: "reveal"
-        from:     0
-        to:       1
-        duration: 180 // TowerDock's slideMs
-        easing.type: Easing.OutCubic
-    }
 
     // The union of the three tiles' boxes (the game's border included, Rend's group has no decorations), screen-local;
     // the ring goes round it. The dock's share grows out from the game's edge with reveal.
@@ -102,7 +82,7 @@ PanelWindow {
         }
     }
 
-    // Inside the ring: the dock's colour, which shows only in the gap between the two windows.
+    // Inside the ring: the dock's color, which shows only in the gap between the two windows.
     Rectangle {
         x: root.fx + root.borderSize; y: root.fy + root.borderSize
         width: root.fw - root.borderSize * 2; height: root.fh - root.borderSize * 2

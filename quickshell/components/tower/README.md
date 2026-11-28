@@ -1,21 +1,21 @@
 # components/tower
 
 The Tower dock on the desktop: the phone remote's rail (towersuite's `towerlink/`, context in its `REMOTE.md`), as a
-real window beside Waydroid with one border around dock, game and Rend's group. Built 2026-11-25 as a tile; rebuilt 2026-11-28 as a floating
-window on the game's screen-edge side that follows the game when it's dragged. Switch: `towerDock` in
-`core/UserConfig.qml` (width `towerDockWidth`, 44).
+real window beside Waydroid with one border around dock, game and Rend's group: a floating window on the game's
+screen-edge side that follows the game when it's dragged. Switch: `towerDock` in `core/UserConfig.qml` (width
+`towerDockWidth`, 58: the whole strip beside the game). Colors and fonts: `core/DockTheme.qml`.
 
 | File | What |
 |---|---|
 | `TowerDock.qml` | the dock window (`FloatingWindow`, title "Tower Dock"): Auto-Run and Auto-Gem (click switches, right-click: switch, Run now, Dry run, Open log; red border on an error, amber while waiting), next check, Bob and Ad Claims today, the labs, quick actions, and ⋯ for the dock's menu over the game. No health dot or tier/wave/run (the phone's, for when it can't see the game); the slide out from behind the game |
 | `LabRing.qml` | one lab slot on the dock: a ring filling (Rend's green) with the current level's progress, the level inside, time left under it (`1d10`, `21h32`, `12m`); an empty slot is a dashed ring + "empty" |
-| `LabsCard.qml` | the hover card (a `PopupWindow` beside the dock over the game's edge, only while the pointer is on the dock's labs, never takes input): Rend's "Current Labs" trimmed: name + `Lv n / max`, `31% · 4×` (speed in amber), green bar, finish date + time left; empty slot = dashed row "Empty slot · Slot n" |
-| `IconCaption.qml` | text with an icon before it, a fixed size (14 px) centred on the text (the flask, `Assets.towerFlask`) |
+| `LabsCard.qml` | the hover card, drawn by `LabsOverlay` beside the dock over the game's edge while the pointer is on the dock's labs: Rend's "Current Labs" trimmed: name + `Lv n / max`, `31% · 4×` (speed in amber), green bar, finish date + time left; empty slot = dashed row "Empty slot · Slot n"; the flask header uses its inline `IconCaption` (icon + text) |
+| `LabsOverlay.qml` | the layer that shows `LabsCard` (`quickshell-tower-labs`, one per screen, above the windows, empty input region, like `TowerFrame`): placed from the dock's spot on screen (`TowerDockService.link`) and the labs' height in the dock (`TowerDock.labsY`), shown while `TowerDock.labsHovered` |
 | `../../services/tower/TowerSaveService.qml` | towersave's `save.json` (for now the lab slots) (`UserConfig.towerSaveFile`): `slots`, `progress(slot, now)`, `secondsLeft(slot, now)` |
 | `DockAction.qml` | a quick action above ⋯ (glyph or app logo, brighter on hover). Relaunch: the logo of Project Rend or the Tower's Helium while it's closed, dashed like an empty lab slot (click: Launch, which opens whatever is missing). 󰄀 screenshot the game → satty (`TowerDockService.screenshotGame()`: `grim` of Waydroid's window, satty decides copy/save/annotate, like SUPER+SHIFT+S) |
-| `DockMenu.qml` | ⋯'s menu, one file (its header, script page and log are inline components at the end): the bar's Tower menu in the dock's colours, over the game at its width, bottom level with ⋯ (a `PopupWindow`; closes on ⋯, a click elsewhere, or a drag). Main page: The Tower (icon: start/stop towerd, ▶: Launch) and the scripts (left click: switch, right click / Shift: its page). Script page: back, ▶ run now (right click: dry run), Today / All, the live log (Debug), Open log. Wording shared with the bar menu (`lib/towerScripts.js`, `lib/towerLog.js`) |
-| `../../core/TowerPalette.qml` | Project Rend's "Dark" theme (from Rend's `dist-services/types/theme.js`), so the Tower pieces match Rend beside the game rather than the desktop's Tokyo Night; what each colour is used for |
-| `TowerFrame.qml` | one border around dock + Waydroid + Rend's group while they're linked: a bottom layer (`quickshell-tower-frame`) under the windows, so it only shows in the gaps; fills the gaps with the dock's colour; grows out from the game's edge with the slide; never takes clicks |
+| `DockMenu.qml` | ⋯'s menu, one file (its header, script page and log are inline components at the end): the bar's Tower menu in the dock's colors, over the game at its width, bottom level with ⋯ (a `PopupWindow`; closes on ⋯, a click elsewhere, or a drag). Main page: The Tower (icon: start/stop towerd, ▶: Launch) and the scripts (left click: switch, right click / Shift: its page). Script page: back, ▶ run now (right click: dry run), Today / All, the live log (Debug), Open log. Wording shared with the bar menu (`lib/towerScripts.js`, `lib/towerLog.js`) |
+| `../../core/DockTheme.qml` | the dock's own theme, separate from the desktop's Tokyo Night: Project Rend's "Dark" colors (from Rend's `dist-services/types/theme.js`), what each is used for, and its fonts (`font`: Inter, `fontMono`, `fontIcons`), so the dock matches Rend beside the game |
+| `TowerFrame.qml` | one border around dock + Waydroid + Rend's group while they're linked: a bottom layer (`quickshell-tower-frame`) under the windows, so it only shows in the gaps; fills the gaps with the dock's color; grows out from the game's edge with the slide; never takes clicks |
 | `../../services/tower/TowerDockService.qml` | follows the game: picks the dock's side, asks `hyprland.lua` for room, parks the dock during a drag, moves it to its spot, snaps it back, tags Waydroid while linked and Rend's group while it shares the game's workspace; IPC target `towerdock` (`place`, `status`) |
 | `hypr/hyprland.lua` | rules `tower-dock` (floating, opens on `special:towerdock`, no border/shadow/blur), `tower-rend` (Rend opens on workspace 5 as a group), `tower-tile` (tag → Waydroid's border transparent) and `tower-group` (tag → no tab bar, border or shadow); `waydroid` (floating, workspace 5); `tower_layout` (the room and the game's spot) |
 
@@ -62,6 +62,10 @@ window on the game's screen-edge side that follows the game when it's dragged. S
   "to max"). Reading `save.json` is part of the interface listed in towersuite's README, "Used by Quickshell".
 
 ## Findings (Hyprland 0.56, Lua config)
+- A `PopupWindow` anchored to the dock doesn't survive a SUPER-drag of the game (the dock is parked and comes back):
+  afterwards it showed over the dock and took the pointer, so hover stopped working until a reload. The labs card is
+  a layer with an empty input region instead (`LabsOverlay`). Popups with `Region { item: null }` still took the
+  pointer; `Region {}` is the empty one. The ⋯ menu stays a popup (it needs clicks), rebuilt on each open.
 - Dispatches are Lua: `hyprctl dispatch 'hl.dsp.cursor.move({ x = 1, y = 2 })'`; a `function() … end` string runs
   in the config's Lua state, so globals it defines (`tower_layout`) can be called that way. `io` and `os` exist.
 - A runtime `hl.workspace_rule` registers at once but only applies when that workspace is laid out again: switching
@@ -71,7 +75,7 @@ window on the game's screen-edge side that follows the game when it's dragged. S
 - A runtime `hl.window_rule` (`workspace = "9 silent"`) didn't apply to windows opened after it.
 - Floating moves: `hl.dsp.window.move({ window, x, y })` (global coords) and `hl.dsp.window.resize({ window, x, y })`;
   resize before move, or the move is clamped to the old size.
-- `hl.dsp.window.set_prop` for border colours drops a gradient's first colour and `'unset'` doesn't restore the
+- `hl.dsp.window.set_prop` for border colors drops a gradient's first color and `'unset'` doesn't restore the
   default: use a tag + window rule (what `tower-tile` does).
 - Quickshell windows have class `org.quickshell`. A new `components/` folder needs one more reload before
   `qs.components.<name>` resolves.
@@ -88,11 +92,12 @@ window on the game's screen-edge side that follows the game when it's dragged. S
   only when you mean to switch them.
 
 ## Next (to test together; also in `dotfiles/TODO.md`)
-1. Drag the game to the other edge and back (the dock's left side hasn't run on the real game yet).
-2. No bar on the Tower workspace (or the Tower on a special workspace like Discord's). Hiding the bar changes the
+1. No bar on the Tower workspace (or the Tower on a special workspace like Discord's). Hiding the bar changes the
    reserved space, so Waydroid gets taller unless the gaps make up for it.
-3. A new Waydroid size using the freed height: towerd re-checked at that size (Retry/Resume/Ad Claim templates, run
-   tracker digits, Bob's orbit centre y 309, the New session OCR). Then `towerWaydroidWidth` and `hyprland.lua`.
-4. No padding on the Tower workspace: the base gaps are in `tower_layout`'s rule for that workspace.
-5. The dock through a Waydroid restart: it should close with Waydroid, open parked, and come back once Waydroid is tiled again.
-6. A real Launch with Helium closed: it should open inside Rend's group (or join it through `group:add`).
+2. A new Waydroid size using the freed height: towerd re-checked at that size (Retry/Resume/Ad Claim templates, run
+   tracker digits, Bob's orbit center y 309, the New session OCR). Then `towerWaydroidWidth`.
+3. No padding on the Tower workspace: the base gaps are in `tower_layout`'s rule for that workspace.
+4. The dock through a Waydroid restart: it should close with Waydroid, open parked, and come back once Waydroid is
+   placed again.
+5. Any monitor: a fixed game height (`towerWaydroidHeight`), scale in `_half`/`_spot`, and whether Rend follows the
+   game to another monitor (details in `dotfiles/TODO.md`, "Tower dock: any monitor").

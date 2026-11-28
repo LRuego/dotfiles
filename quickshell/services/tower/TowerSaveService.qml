@@ -5,7 +5,7 @@ import Quickshell
 import Quickshell.Io
 import qs.core
 
-// towersave's save.json (towersuite): for now the lab slots (towersuite; its README lists what Quickshell reads). Labs
+// towersave's save.json (from towersuite; its README lists what Quickshell reads), for now the lab slots. Labs
 // auto-queue: a finished level starts the next one, so a slot only goes empty when nothing could be queued.
 // Each slot: { slot, idle } or { slot, lab, name, level (the one being researched), max, progress (at save time),
 // speed (the slot's multiplier), endAt (when this level finishes, speed included) }.

@@ -1,12 +1,18 @@
-// core/TowerPalette.qml
+// core/DockTheme.qml
 pragma Singleton
 import QtQuick
 
-// The Tower's desktop pieces (dock, frame, menu sheet) wear Project Rend's "Dark" theme, the one used in Rend beside
-// the game. Source: Rend's app.asar, dist-services/types/theme.js, DEFAULT_THEMES.dark (read 2026-11-28); re-check
-// there if Rend restyles. Rend's --radius is .5rem (8 px), the same as Theme.cornerRadius.
+// The Tower dock's own theme, separate from the desktop's (Theme, ThemeState: Tokyo Night): Project Rend's "Dark", the
+// theme of Rend beside the game, so the dock, its frame and its menu match Rend. Every tower component reads its colors
+// and fonts from here. Source: Rend's app.asar, dist-services/types/theme.js, DEFAULT_THEMES.dark; re-check there if
+// Rend restyles. Rend's --radius is .5rem (8 px).
 QtObject {
-    // Rend's tokens
+    // --- FONTS ---
+    readonly property string font:     "Inter"                   // Rend's text font
+    readonly property string fontMono: "JetBrainsMono Nerd Font" // numbers, times, log columns
+    readonly property string fontIcons: "FiraMono Nerd Font"     // Nerd Font glyphs on the dock's buttons
+
+    // --- REND TOKENS ---
     readonly property color background:      "#000000"
     readonly property color card:            "#0c0d10"
     readonly property color popover:         "#16171c"
@@ -22,7 +28,7 @@ QtObject {
     readonly property color highlight:       "#f97316"
     readonly property color modules:         "#f5cd0b" // module shard amber
 
-    // What the Tower pieces use them for
+    // --- WHAT THE DOCK USES THEM FOR ---
     readonly property color dim:     Qt.rgba(0.631, 0.631, 0.667, 0.5) // mutedForeground at half: things switched off
     readonly property color live:    success
     readonly property color run:     success      // Auto-Run

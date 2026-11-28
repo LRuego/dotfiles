@@ -43,7 +43,7 @@ Item {
             anchors.fill: parent
             preferredRendererType: Shape.CurveRenderer
             ShapePath {
-                strokeColor: root.idle ? TowerPalette.dim : TowerPalette.border
+                strokeColor: root.idle ? DockTheme.dim : DockTheme.border
                 strokeWidth: root.idle ? 2 : root.stroke
                 fillColor:   "transparent"
                 strokeStyle: root.idle ? ShapePath.DashLine : ShapePath.SolidLine
@@ -64,14 +64,14 @@ Item {
             layer.enabled: visible
             layer.effect: MultiEffect {
                 shadowEnabled:          true
-                shadowColor:            Qt.rgba(TowerPalette.lab.r, TowerPalette.lab.g, TowerPalette.lab.b, 0.6)
+                shadowColor:            Qt.rgba(DockTheme.lab.r, DockTheme.lab.g, DockTheme.lab.b, 0.6)
                 shadowBlur:             0.6
                 blurMax:                8
                 shadowHorizontalOffset: 0
                 shadowVerticalOffset:   0
             }
             ShapePath {
-                strokeColor: TowerPalette.lab
+                strokeColor: DockTheme.lab
                 strokeWidth: root.stroke
                 fillColor:   "transparent"
                 capStyle:    ShapePath.FlatCap
@@ -87,8 +87,8 @@ Item {
             anchors.centerIn: parent
             visible:        !root.idle
             text:           root.idle ? "" : String(root.slot.level)
-            color:          TowerPalette.foreground
-            font.family:    Theme.fontFamily
+            color:          DockTheme.foreground
+            font.family:    DockTheme.fontMono
             font.pixelSize: 11
             font.bold:      true
         }
@@ -98,8 +98,8 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         y:              ring.y + ring.height + 3
         text:           root.idle ? "empty" : root.shortLeft(TowerSaveService.secondsLeft(root.slot, root.now))
-        color:          root.idle ? TowerPalette.dim : TowerPalette.mutedForeground
-        font.family:    root.idle ? "Inter" : Theme.fontFamily
+        color:          root.idle ? DockTheme.dim : DockTheme.mutedForeground
+        font.family:    root.idle ? DockTheme.font : DockTheme.fontMono
         font.pixelSize: 9
         font.weight:    root.idle ? Font.Medium : Font.Normal
     }

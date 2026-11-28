@@ -14,9 +14,9 @@ Rectangle {
     width:  root.size
     height: root.size
     radius: 11
-    color:  TowerPalette.card
+    color:  DockTheme.card
     border.width: 1.25
-    border.color: root.active ? TowerPalette.foreground : mouse.containsMouse ? TowerPalette.mutedForeground : TowerPalette.border
+    border.color: root.active ? DockTheme.foreground : mouse.containsMouse ? DockTheme.mutedForeground : DockTheme.border
     scale:  mouse.pressed ? 0.93 : 1.0
 
     Behavior on scale { NumberAnimation { duration: 100 } }
@@ -25,9 +25,9 @@ Rectangle {
     Text {
         anchors.centerIn: parent
         text:           root.glyph
-        font.family:    Theme.fontFamilyAlt
+        font.family:    DockTheme.fontIcons
         font.pixelSize: Math.round(root.size * 0.45)
-        color:          root.active || mouse.containsMouse ? TowerPalette.foreground : TowerPalette.mutedForeground
+        color:          root.active || mouse.containsMouse ? DockTheme.foreground : DockTheme.mutedForeground
     }
 
     MouseArea {

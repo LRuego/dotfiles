@@ -78,7 +78,7 @@ Item {
         return gap >= 0 && gap <= 24 ? root._rect(g) : null
     }
 
-    // --- THE TAGS ---
+    // --- TAGS ---
     // Waydroid wears tower-tile (transparent border) while the frame is around it. Rend's group wears tower-group (no
     // tab bar, border or shadow) whenever it shares the game's workspace with the dock switched on, so it doesn't jump
     // while the game is dragged. SUPER + TAB still switches the group.
@@ -116,7 +116,7 @@ Item {
         if (root._watchingDrops) InputService.watchPointer(false)
     }
 
-    // --- FOLLOWING THE GAME ---
+    // --- FOLLOWING ---
     // Geometry changes without an event (drags, the tiles moving), so poll: every second while Waydroid is open, fast
     // while SUPER is held (a drag may be on) or a move is still settling.
     property bool _settling: false
@@ -192,7 +192,7 @@ Item {
     // The dock's rect for a side, and whether it fits there (on the monitor, over no tile).
     function _spot(w, side) {
         // Right against the game: the dock covers the whole strip the room makes (its own border space included), so
-        // its content is centred in what you see.
+        // its content is centered in what you see.
         let x = side === "right" ? w.at[0] + w.size[0] : w.at[0] - root.dockWidth
         let mon = root._monitor(w)
         let fits = !!mon && x >= mon.x && x + root.dockWidth <= mon.x + mon.width
@@ -288,7 +288,7 @@ Item {
             HyprlandService.dispatch(`hl.dsp.window.move({ window = ${root._win(r.address)}, workspace = ${HyprlandService.luaString(root.parking)}, follow = false })`)
     }
 
-    // --- THE LAYOUT (hyprland.lua's tower_layout) ---
+    // --- LAYOUT (hyprland.lua's tower_layout) ---
     // The room on the game's side holds the dock (when it's on) and the game; address: also put Waydroid at its spot,
     // dockAddress: and the dock beside it.
     property string _layoutKey: "" // the room last asked for

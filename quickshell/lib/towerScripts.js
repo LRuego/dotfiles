@@ -24,8 +24,8 @@ function detail(script, daemonActive) {
     return anyToday ? `Today: ${countsLine(script, "today")}` : script.about
 }
 
-// A row's badge: { text, kind: "hint" | "error" | "warning" | "" }; the caller picks the colours. On/off is the icon's
-// colour, so it has no badge.
+// A row's badge: { text, kind: "hint" | "error" | "warning" | "" }; the caller picks the colors. On/off is the icon's
+// color, so it has no badge.
 function badge(part, shiftHeld) {
     if (shiftHeld)                return { text: "›",       kind: "hint" }
     if (part.error)               return { text: "Error",   kind: "error" }

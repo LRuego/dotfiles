@@ -35,11 +35,17 @@ ShellRoot {
         sourceComponent: NotificationCenter {}
     }
 
-    // The Tower dock beside Waydroid (UserConfig.towerDock) and the one border around both
-    TowerDock {}
+    // The Tower dock beside Waydroid (UserConfig.towerDock) and the one border around dock, game and Rend's group,
+    // which grows with the dock's slide.
+    TowerDock { id: towerDock }
     Variants {
         model: Quickshell.screens
-        TowerFrame {}
+        TowerFrame { reveal: towerDock.reveal }
+    }
+    // The dock's labs hover card, above the windows
+    Variants {
+        model: Quickshell.screens
+        LabsOverlay { hovered: towerDock.labsHovered; labsY: towerDock.labsY; now: towerDock.now }
     }
 
     // Always created so SUPER+SPACE only has to show it
