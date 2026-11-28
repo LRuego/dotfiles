@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="31 4 450 504" fill="#FFFFFF">
+  <!-- Lab flask (drawn from ~/Agents/input/Florence-flask.webp): cap, neck, body with rounded bottom corners -->
+  <rect x="158" y="4" width="196" height="66" rx="3"/>
+  <path d="M174 90 H338 V236 Q338 252 352 266 L476 466 Q492 492 452 507 H60 Q20 492 36 466 L160 266 Q174 252 174 236 Z"/>
+</svg>

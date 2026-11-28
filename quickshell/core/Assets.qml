@@ -47,6 +47,9 @@ QtObject {
     readonly property string helium:                _resolve("app/helium.png")
     readonly property string towerAutoRestart:      _resolve("icons/the_tower/auto-restart.svg")
     readonly property string towerGem:              _resolve("icons/the_tower/gem.svg")
+    // The game's own gem (copied from towersuite's towerlink/assets/currencies/gem.png): the rail draws it like the phone does
+    readonly property string towerGemGame:          _resolve("icons/the_tower/gem-game.png")
+    readonly property string towerFlask:            _resolve("icons/the_tower/flask.svg")
     readonly property string tailscaleIcon:         _resolve("app/tailscale-icon.svg")
     readonly property string tailscaleOn:           _resolve("app/tailscale-on.svg")
     readonly property string tailscaleOff:          _resolve("app/tailscale-off.svg")

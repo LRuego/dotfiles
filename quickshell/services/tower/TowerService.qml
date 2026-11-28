@@ -81,7 +81,7 @@ Item {
     property string waydroidAddress: ""
     property string rendAddress:     ""
     property string heliumAddress:   "" // the Helium window grouped with Rend, not any Helium
-    property var    _clients:        []
+    property var    clients:        []
 
     // --- LAUNCH STATE ---
     property bool   launching:  false
@@ -126,7 +126,7 @@ Item {
 
     function refresh() {
         statusFile.reload()
-        root._refreshClients()
+        root.refreshClients()
     }
 
     // --- STATUS ---
@@ -218,7 +218,7 @@ Item {
     property int  _clientsSeen:    0 // request number of the newest list received
     property bool _clientsAgain:   false
 
-    function _refreshClients() {
+    function refreshClients() {
         if (clientsProcess.running) {
             root._clientsAgain = true
             return
@@ -238,12 +238,12 @@ Item {
     Timer {
         id:          clientsDebounce
         interval:    150
-        onTriggered: root._refreshClients()
+        onTriggered: root.refreshClients()
     }
 
     function _find(cls) {
         let lower = cls.toLowerCase()
-        for (let c of root._clients) {
+        for (let c of root.clients) {
             if (c.mapped && String(c["class"]).toLowerCase() === lower) return c
         }
         return null
@@ -251,14 +251,14 @@ Item {
 
     // Class is "Waydroid" for the full UI, then "waydroid.<package>" once an app is in front.
     function _findWaydroid() {
-        for (let c of root._clients) {
+        for (let c of root.clients) {
             if (c.mapped && /^waydroid(\.|$)/i.test(c["class"])) return c
         }
         return null
     }
 
     function _byAddress(address) {
-        for (let c of root._clients) {
+        for (let c of root.clients) {
             if (c.address === address) return c
         }
         return null
@@ -272,12 +272,12 @@ Item {
     }
 
     function _heliumAddresses() {
-        return root._clients.filter(c => /helium/i.test(c["class"])).map(c => c.address)
+        return root.clients.filter(c => /helium/i.test(c["class"])).map(c => c.address)
     }
 
     function _onClients(text, seq) {
         try {
-            root._clients = JSON.parse(text)
+            root.clients = JSON.parse(text)
         } catch (e) {
             return
         }
@@ -309,7 +309,7 @@ Item {
         root._waiter = { label: label, deadline: Date.now() + timeoutMs, check: check, done: done,
                          afterSeq: root._clientsStarted }
         pollTimer.restart()
-        root._refreshClients()
+        root.refreshClients()
     }
 
     function _checkWaiter() {
@@ -526,7 +526,7 @@ Item {
             HyprlandService.moveWindowIntoGroup(heliumAddress, directions[0])
             directions = directions.slice(1)
             afterSeq = root._clientsStarted
-            root._refreshClients()
+            root.refreshClients()
         }
     }
 
@@ -551,7 +551,7 @@ Item {
             attempts--
             HyprlandService.layoutMessageOn(waydroidAddress, "togglesplit")
             afterSeq = root._clientsStarted
-            root._refreshClients()
+            root.refreshClients()
         }
     }
 
@@ -575,7 +575,7 @@ Item {
                 root._fail(`Timed out waiting for ${w.label}`)
                 return
             }
-            root._refreshClients()
+            root.refreshClients()
         }
     }
 
@@ -657,7 +657,7 @@ Item {
         onExited: {
             if (!root._clientsAgain) return
             root._clientsAgain = false
-            Qt.callLater(root._refreshClients)
+            Qt.callLater(root.refreshClients)
         }
     }
 
@@ -697,5 +697,5 @@ Item {
         }
     }
 
-    Component.onCompleted: root._refreshClients()
+    Component.onCompleted: root.refreshClients()
 }

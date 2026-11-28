@@ -10,6 +10,7 @@ import qs.components.notifications
 import qs.components.menus
 import qs.components.launcher
 import qs.components.picker
+import qs.components.tower
 import qs.services.input
 import qs.services.system
 import qs.services.ui
@@ -32,6 +33,13 @@ ShellRoot {
     Loader {
         active:          NotificationService.centerVisible
         sourceComponent: NotificationCenter {}
+    }
+
+    // The Tower rail beside Waydroid (UserConfig.towerRail) and the one border around both
+    TowerRail {}
+    Variants {
+        model: Quickshell.screens
+        TowerFrame {}
     }
 
     // Always created so SUPER+SPACE only has to show it
