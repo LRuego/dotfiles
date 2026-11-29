@@ -226,6 +226,15 @@ hl.layer_rule({
     no_anim      = true,
 })
 
+-- The Tower dock's menu: a frosted black panel over the game (DockMenuOverlay.qml); QML fades it in
+hl.layer_rule({
+    name         = "quickshell-tower-menu-blur",
+    match        = { namespace = "^quickshell-tower-menu$" },
+    blur         = true,
+    ignore_alpha = 0.3,
+    no_anim      = true,
+})
+
 -- Context menus (popups of the bar and of bar menus) are translucent like the notification center
 hl.layer_rule({
     name         = "quickshell-popups-blur",

@@ -309,15 +309,22 @@ Item {
     }
 
     // --- SCREENSHOT ---
-    // The game's area of the screen (Waydroid's window, no border) into satty, like SUPER+SHIFT+S: satty decides what
+    // The game's area of the screen (Waydroid's window, no border) into satty: satty decides what
     // happens next (annotate, copy, save to ~/Pictures/Screenshots). A desktop grab, so nothing touches Android.
-    function screenshotGame() {
+    // withDock: the dock and the game together (the box around both, the seam between them included) while they're
+    // linked; just the game otherwise. delay (s): wait first, e.g. for the dock's menu over the game to close.
+    function screenshotGame(withDock, delay) {
         let w = root.waydroid
         if (!w) return
-        let geometry = `${w.at[0]},${w.at[1]} ${w.size[0]}x${w.size[1]}`
+        let r = root._rect(w)
+        if (withDock && root.link.linked === true) {
+            let d = root.link.dock, g = root.link.game
+            let x0 = Math.min(d.x, g.x), y0 = Math.min(d.y, g.y)
+            r = { x: x0, y: y0, w: Math.max(d.x + d.w, g.x + g.w) - x0, h: Math.max(d.y + d.h, g.y + g.h) - y0 }
+        }
         Quickshell.execDetached(["bash", "-c",
-            'grim -g "$1" -t ppm - | satty --filename - --output-filename "$2/Pictures/Screenshots/$(date +%Y%m%d-%H%M%S).png"',
-            "bash", geometry, Paths.home])
+            'sleep "$3"; grim -g "$1" -t ppm - | satty --filename - --output-filename "$2/Pictures/Screenshots/$(date +%Y%m%d-%H%M%S).png"',
+            "bash", `${r.x},${r.y} ${r.w}x${r.h}`, Paths.home, String(delay ?? 0)])
     }
 
     // `qs ipc call towerdock place`: ask for the room again and put the game and the dock back at their spots.

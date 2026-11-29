@@ -10,10 +10,12 @@ import qs.services.tower
 import "../../lib/towerLog.js" as TowerLog
 import "../../lib/towerScripts.js" as TowerScripts
 
-// The dock's ⋯ menu: the bar's Tower menu in the dock's colors, opened over the game. Main page: The Tower header
-// (icon: start/stop towerd, ▶: Launch), the scripts (left click switches one, right click or Shift opens its page,
-// ScriptPage) and the apps (Rend and Helium: jump to, or launch when closed). Same pages and clicks as the bar's,
-// and the same wording (lib/towerScripts.js).
+// The dock's menu, opened from its emblem (DockHero): a frosted black panel over the game (DockMenuOverlay places it
+// and hyprland.lua blurs what's behind). Main page, as tall as its content: The Tower header (emblem: start/stop
+// towerd, ▶: Launch, ✕), today's numbers, the scripts (left click switches one, right click or Shift opens its page,
+// ScriptPage) and actions (screenshots, start/stop). No apps: TowerService keeps Rend and Helium open with the game.
+// Script pages: the bar's, as tall as the overlay allows, the log taking the rest. Wording shared with the bar's Tower
+// menu (lib/towerScripts.js).
 Rectangle {
     id: root
 
@@ -33,6 +35,7 @@ Rectangle {
         TowerService.requestLog(root, root.open && root.page !== "main" ? root.page : "")
     }
     onPageChanged: root._follow()
+    Component.onCompleted:   root._follow()
     Component.onDestruction: TowerService.requestLog(root, "")
 
     // As the bar's Tower menu, with each script's color on the dock.
@@ -46,221 +49,261 @@ Rectangle {
     ]
     readonly property var current: root.scripts.find(s => s.key === root.page) ?? null
 
-    implicitHeight: (root.current ? scriptPage.item?.implicitHeight ?? 0 : mainPage.implicitHeight) + 2
-    color:          DockTheme.background
-    radius:         8
-    border.width:   1
-    border.color:   DockTheme.border
+    readonly property int pad: 16 // the panel's side padding
+
+    // The main page is as tall as what's on it; a script page takes all the height it's given (maxHeight), for its log.
+    property real maxHeight: 800
+    implicitHeight: root.current ? root.maxHeight : mainPage.height + 2 + 12 + actions.height + root.pad
+
+    // Frosted black: translucent so hyprland.lua's blur (layer rule quickshell-tower-menu) shows through. A card
+    // floating over the game, so rounder than the game's own corners.
+    color:        Qt.rgba(0, 0, 0, 0.8)
+    radius:       12
+    border.width: 1
+    border.color: Qt.rgba(1, 1, 1, 0.07)
+    clip:         true
+
+    // Swallow clicks on the panel's empty parts, so nothing reaches the game behind it.
+    MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons }
 
     // --- MAIN PAGE ---
-    Column {
-        id: mainPage
-        visible: root.current === null
-        x:       1
-        y:       1
-        width:   root.width - 2
+    Item {
+        anchors.fill: parent
+        visible:      root.current === null
 
-        Header {
-            // The bar emblem, rainbow once today's Ad Claims hit the daily 60.
-            readonly property bool active:   TowerService.scriptsEnabled || TowerService.launching
-            readonly property bool adsMaxed: TowerService.count(TowerService.gem, "today", "rewards") >= 60
-            width:         parent.width
-            icon:          adsMaxed ? Assets.towerEmblemRainbow : Assets.towerEmblem
-            iconTinted:    !adsMaxed
-            iconColor:     active ? DockTheme.primaryLight : DockTheme.dim
-            iconClickable: true
-            onIconClicked: TowerService.toggleService() // same as clicking the bar module
-            pulsing:       TowerService.launching
-            title:         "The Tower"
-            subtitle: {
-                if (TowerService.launching) return TowerService.launchStep + "..."
-                if (!TowerService.daemonActive) return "Service stopped"
-                let on = root.scripts.filter(s => s.part.enabled).length
-                return `${on}/${root.scripts.length} on  ·  ${TowerService.todayTaps()} taps today`
-            }
-            // Launch: opens whatever is missing (Waydroid, Project Rend, Helium in Rend's group).
-            buttonIcon:    Assets.play
-            onButtonClicked: (button) => { if (button === Qt.LeftButton) TowerService.launch() }
-        }
+        Column {
+            id: mainPage
+            x:     1
+            y:     1
+            width: root.width - 2
 
-        Rectangle { width: parent.width; height: 1; color: DockTheme.border }
+            // The Tower: emblem (start/stop towerd, pulses during Launch, grey when stopped), status, ▶ Launch, ✕.
+            Item {
+                width:  parent.width
+                height: 76
 
-        Text {
-            leftPadding:        14
-            topPadding:         10
-            bottomPadding:      6
-            text:               "SCRIPTS"
-            color:              DockTheme.mutedForeground
-            font.family:        DockTheme.font
-            font.pixelSize:     10
-            font.weight:        Font.Bold
-            font.letterSpacing: 1.4
-        }
-
-        Repeater {
-            model: root.scripts
-
-            delegate: Rectangle {
-                id: row
-                required property var modelData
-                readonly property var  part:  modelData.part
-                readonly property var  badge: TowerScripts.badge(row.part, InputService.shiftHeld)
-
-                width:  mainPage.width
-                height: 50
-                color:  rowMouse.containsMouse ? DockTheme.card : "transparent"
-
-                Image {
-                    id: rowIcon
-                    x:          14 + (22 - width) / 2
-                    width:      Math.round(22 * row.modelData.iconScale)
-                    height:     width
-                    sourceSize: Qt.size(44, 44)
+                DockHero {
+                    id: menuHero
+                    x:    root.pad - 4
+                    size: 50
                     anchors.verticalCenter: parent.verticalCenter
-                    source:     row.modelData.icon
-                    smooth:     true
-                    layer.enabled: true
-                    layer.effect: MultiEffect {
-                        colorization:      1.0
-                        colorizationColor: row.part.enabled ? row.modelData.tint : DockTheme.dim
-                    }
+                    onClicked: TowerService.toggleService()
                 }
 
                 Column {
-                    x:       48
-                    width:   badgeText.x - x - 10
-                    spacing: 2
+                    x:       menuHero.x + menuHero.width + 10
+                    width:   launchButton.x - x - 10
+                    spacing: 3
                     anchors.verticalCenter: parent.verticalCenter
 
                     Text {
-                        text:           row.modelData.name
+                        text:           "The Tower"
                         color:          DockTheme.foreground
                         font.family:    DockTheme.font
-                        font.pixelSize: 13
-                        font.weight:    Font.DemiBold
+                        font.pixelSize: 17
+                        font.weight:    Font.Bold
                     }
                     Text {
                         width:          parent.width
                         elide:          Text.ElideRight
-                        text:           TowerScripts.detail(row.modelData, TowerService.daemonActive)
-                        color:          row.part.error ? DockTheme.error : DockTheme.mutedForeground
+                        text: {
+                            if (TowerService.launching) return TowerService.launchStep + "..."
+                            if (!TowerService.daemonActive) return "Service stopped"
+                            let on = root.scripts.filter(s => s.part.enabled).length
+                            return `${on}/${root.scripts.length} scripts on  ·  ${TowerService.todayTaps()} taps today`
+                        }
+                        color:          TowerService.daemonActive || TowerService.launching ? DockTheme.mutedForeground : DockTheme.warning
                         font.family:    DockTheme.font
                         font.pixelSize: 11
                     }
                 }
 
-                Text {
-                    id: badgeText
-                    x:              parent.width - width - 14
+                // Launch: opens whatever is missing (Waydroid, Project Rend, Helium in Rend's group).
+                IconButton {
+                    id: launchButton
+                    x:    closeButton.x - width - 6
                     anchors.verticalCenter: parent.verticalCenter
-                    text:           row.badge.text
-                    color:          row.badge.kind === "error" ? DockTheme.error
-                                  : row.badge.kind === "warning" ? DockTheme.warning : DockTheme.mutedForeground
-                    font.family:    DockTheme.font
-                    font.pixelSize: row.badge.kind === "hint" ? 16 : 11
-                    font.weight:    Font.DemiBold
+                    icon: Assets.play
+                    tip:  "Launch: open whatever is missing"
+                    onClicked: TowerService.launch()
                 }
+                IconButton {
+                    id: closeButton
+                    x:    parent.width - width - root.pad + 2
+                    anchors.verticalCenter: parent.verticalCenter
+                    icon: Assets.close
+                    onClicked: root.closeRequested()
+                }
+            }
 
-                // Left: switch. Right / Shift: its page.
-                MouseArea {
-                    id:              rowMouse
-                    anchors.fill:    parent
-                    hoverEnabled:    true
-                    acceptedButtons: Qt.LeftButton | Qt.RightButton
-                    cursorShape:     Qt.PointingHandCursor
-                    onClicked: (e) => {
-                        if (e.button === Qt.RightButton || InputService.shiftHeld) root.page = row.modelData.key
-                        else TowerService.togglePart(row.modelData.key)
+            Rectangle { width: parent.width; height: 1; color: Qt.rgba(1, 1, 1, 0.07) }
+            Item { width: 1; height: 12 }
+
+            // --- TODAY ---
+            Row {
+                id: today
+                x:       root.pad
+                spacing: 8
+
+                readonly property real tileWidth: Math.floor((root.width - 2 - root.pad * 2 - 8 * 3) / 4)
+                readonly property var  ads:       TowerService.gem.adClaims
+
+                Repeater {
+                    model: [
+                        { label: "Restarts",  color: DockTheme.run,  value: String(TowerScripts.count(TowerService.run, "today", "triggers")) },
+                        { label: "Bob",       color: DockTheme.gem,  value: String(TowerScripts.count(TowerService.gem, "today", "gems")) },
+                        { label: "Ad Claims", color: DockTheme.gem,
+                          value: today.ads ? `${today.ads.today}/${today.ads.max}` : String(TowerScripts.count(TowerService.gem, "today", "rewards")) },
+                        { label: "Taps",      color: DockTheme.foreground, value: String(TowerService.todayTaps()) }
+                    ]
+
+                    delegate: Rectangle {
+                        required property var modelData
+                        width:  today.tileWidth
+                        height: 58
+                        radius: 8
+                        color:  Qt.rgba(1, 1, 1, 0.04)
+                        border.width: 1
+                        border.color: Qt.rgba(1, 1, 1, 0.05)
+
+                        Column {
+                            anchors.centerIn: parent
+                            spacing: 2
+                            Text {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                text:           modelData.value
+                                color:          modelData.color
+                                font.family:    DockTheme.fontMono
+                                font.pixelSize: 18
+                                font.bold:      true
+                            }
+                            Text {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                text:               modelData.label.toUpperCase()
+                                color:              DockTheme.mutedForeground
+                                font.family:        DockTheme.font
+                                font.pixelSize:     9
+                                font.weight:        Font.Bold
+                                font.letterSpacing: 0.8
+                            }
+                        }
                     }
                 }
             }
-        }
 
-        Item { width: 1; height: 4 }
-        Rectangle { width: parent.width; height: 1; color: DockTheme.border }
+            SectionLabel { text: "SCRIPTS" }
 
-        // --- APPS ---
-        // Rend and the Tower's Helium (the one in Rend's group). Open: click jumps to it. Closed: click launches, which
-        // opens whatever is missing (Rend on the game's workspace as a group, Helium inside it).
-        Text {
-            leftPadding:        14
-            topPadding:         10
-            bottomPadding:      6
-            text:               "APPS"
-            color:              DockTheme.mutedForeground
-            font.family:        DockTheme.font
-            font.pixelSize:     10
-            font.weight:        Font.Bold
-            font.letterSpacing: 1.4
-        }
+            Repeater {
+                model: root.scripts
 
-        Repeater {
-            model: [
-                { name: "Project Rend", icon: Assets.rendApp, address: TowerService.rendAddress },
-                { name: "Helium",       icon: Assets.helium,  address: TowerService.heliumAddress }
-            ]
+                delegate: Rectangle {
+                    id: row
+                    required property var modelData
+                    readonly property var  part:  modelData.part
+                    readonly property var  badge: TowerScripts.badge(row.part, InputService.shiftHeld)
 
-            delegate: Rectangle {
-                id: app
-                required property var modelData
-                readonly property var  win:    TowerService.client(app.modelData.address)
-                readonly property bool closed: !app.win
+                    width:  mainPage.width
+                    height: 50
+                    color:  rowMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.05) : "transparent"
 
-                width:  mainPage.width
-                height: 46
-                color:  appMouse.containsMouse ? DockTheme.card : "transparent"
-
-                Image {
-                    x:          14
-                    width:      22
-                    height:     22
-                    sourceSize: Qt.size(44, 44)
-                    anchors.verticalCenter: parent.verticalCenter
-                    source:     app.modelData.icon
-                    smooth:     true
-                    layer.enabled: true
-                    layer.effect: MultiEffect {
-                        saturation: app.closed ? -1 : 0
-                        brightness: app.closed ? -0.35 : 0
+                    Image {
+                        id: rowIcon
+                        x:          root.pad + (22 - width) / 2
+                        width:      Math.round(22 * row.modelData.iconScale)
+                        height:     width
+                        sourceSize: Qt.size(44, 44)
+                        anchors.verticalCenter: parent.verticalCenter
+                        source:     row.modelData.icon
+                        smooth:     true
+                        layer.enabled: true
+                        layer.effect: MultiEffect {
+                            colorization:      1.0
+                            colorizationColor: row.part.enabled ? row.modelData.tint : DockTheme.dim
+                        }
                     }
-                }
 
-                Column {
-                    x:       48
-                    width:   parent.width - x - 14
-                    spacing: 2
-                    anchors.verticalCenter: parent.verticalCenter
+                    Column {
+                        x:       root.pad + 34
+                        width:   badgeText.x - x - 10
+                        spacing: 2
+                        anchors.verticalCenter: parent.verticalCenter
+
+                        Text {
+                            text:           row.modelData.name
+                            color:          DockTheme.foreground
+                            font.family:    DockTheme.font
+                            font.pixelSize: 13
+                            font.weight:    Font.DemiBold
+                        }
+                        Text {
+                            width:          parent.width
+                            elide:          Text.ElideRight
+                            text:           TowerScripts.detail(row.modelData, TowerService.daemonActive)
+                            color:          row.part.error ? DockTheme.error : DockTheme.mutedForeground
+                            font.family:    DockTheme.font
+                            font.pixelSize: 11
+                        }
+                    }
 
                     Text {
-                        text:           app.modelData.name
-                        color:          app.closed ? DockTheme.mutedForeground : DockTheme.foreground
+                        id: badgeText
+                        x:              parent.width - width - root.pad
+                        anchors.verticalCenter: parent.verticalCenter
+                        text:           row.badge.text || "›"
+                        color:          row.badge.kind === "error" ? DockTheme.error
+                                      : row.badge.kind === "warning" ? DockTheme.warning
+                                      : rowMouse.containsMouse ? DockTheme.mutedForeground : DockTheme.dim
                         font.family:    DockTheme.font
-                        font.pixelSize: 13
+                        font.pixelSize: row.badge.text === "" || row.badge.kind === "hint" ? 16 : 11
                         font.weight:    Font.DemiBold
                     }
-                    Text {
-                        text: app.closed ? (TowerService.launching ? TowerService.launchStep + "..." : "Closed · click to launch")
-                                         : `Workspace ${app.win.workspace.name}`
-                        color:          app.closed ? DockTheme.warning : DockTheme.mutedForeground
-                        font.family:    DockTheme.font
-                        font.pixelSize: 11
-                    }
-                }
 
-                MouseArea {
-                    id:           appMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape:  Qt.PointingHandCursor
-                    onClicked: {
-                        if (app.closed) TowerService.launch()
-                        else HyprlandService.focusWindow(app.modelData.address)
+                    // Left: switch. Right / Shift: its page.
+                    MouseArea {
+                        id:              rowMouse
+                        anchors.fill:    parent
+                        hoverEnabled:    true
+                        acceptedButtons: Qt.LeftButton | Qt.RightButton
+                        cursorShape:     Qt.PointingHandCursor
+                        onClicked: (e) => {
+                            if (e.button === Qt.RightButton || InputService.shiftHeld) root.page = row.modelData.key
+                            else TowerService.togglePart(row.modelData.key)
+                        }
                     }
                 }
             }
         }
 
-        Item { width: 1; height: 6 }
+        // --- ACTIONS (bottom) ---
+        // Screenshots wait for the menu to close first, so it isn't in them.
+        Row {
+            id: actions
+            x:       root.pad
+            y:       mainPage.y + mainPage.height + 12
+            spacing: 8
+
+            readonly property real buttonWidth: (root.width - root.pad * 2 - spacing * 2) / 3
+
+            ActionButton {
+                width: actions.buttonWidth
+                icon:  Assets.camera
+                text:  "Game"
+                onClicked: { root.closeRequested(); TowerDockService.screenshotGame(false, 0.25) }
+            }
+            ActionButton {
+                width: actions.buttonWidth
+                icon:  Assets.camera
+                text:  "Game + dock"
+                onClicked: { root.closeRequested(); TowerDockService.screenshotGame(true, 0.25) }
+            }
+            ActionButton {
+                width: actions.buttonWidth
+                icon:  Assets.power
+                text:  TowerService.daemonActive ? "Stop towerd" : "Start towerd"
+                tint:  TowerService.daemonActive ? DockTheme.error : DockTheme.live
+                onClicked: TowerService.toggleService()
+            }
+        }
     }
 
     // --- SCRIPT PAGE ---
@@ -269,6 +312,7 @@ Rectangle {
         x:       1
         y:       1
         width:   root.width - 2
+        height:  root.height - 2
         active:  root.current !== null
         visible: active
         sourceComponent: Component {
@@ -281,7 +325,111 @@ Rectangle {
 
     // --- PARTS (used only in this menu) ---
 
-    // A page header in the dock's menu, the bar's MenuHeader in the dock's colors: icon (clickable), title, subtitle and
+    // A section's caps label (SCRIPTS).
+    component SectionLabel: Text {
+        leftPadding:        root.pad
+        topPadding:         16
+        bottomPadding:      6
+        color:              DockTheme.mutedForeground
+        font.family:        DockTheme.font
+        font.pixelSize:     10
+        font.weight:        Font.Bold
+        font.letterSpacing: 1.4
+    }
+
+    // A square icon button in the main page's header (▶ Launch, ✕), brighter on hover; tip: a tooltip.
+    component IconButton: Rectangle {
+        id: iconButton
+        property url    icon: ""
+        property string tip:  ""
+        signal clicked()
+
+        width:  30
+        height: 30
+        radius: 7
+        color:        iconMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.08) : "transparent"
+        border.width: 1
+        border.color: iconMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.2) : Qt.rgba(1, 1, 1, 0.08)
+
+        Image {
+            anchors.centerIn: parent
+            width:      14
+            height:     14
+            sourceSize: Qt.size(28, 28)
+            source:     iconButton.icon
+            smooth:     true
+            layer.enabled: true
+            layer.effect: MultiEffect {
+                colorization:      1.0
+                colorizationColor: iconMouse.containsMouse ? DockTheme.foreground : DockTheme.mutedForeground
+            }
+        }
+
+        MouseArea {
+            id:           iconMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape:  Qt.PointingHandCursor
+            onEntered:    if (iconButton.tip !== "") TooltipService.show(iconButton, iconButton.tip)
+            onExited:     TooltipService.hide(iconButton)
+            onClicked:    { TooltipService.hide(iconButton); iconButton.clicked() }
+        }
+    }
+
+    // An action at the bottom of the main page: icon + text in a translucent pill; tint colors the icon.
+    component ActionButton: Rectangle {
+        id: action
+        property url    icon: ""
+        property string text: ""
+        property color  tint: DockTheme.mutedForeground
+        signal clicked()
+
+        height: 38
+        radius: 8
+        color:        actionMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.09) : Qt.rgba(1, 1, 1, 0.04)
+        border.width: 1
+        border.color: actionMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.18) : Qt.rgba(1, 1, 1, 0.06)
+        scale:        actionMouse.pressed ? 0.96 : 1
+
+        Behavior on scale { NumberAnimation { duration: 100 } }
+
+        Row {
+            anchors.centerIn: parent
+            spacing: 7
+
+            Image {
+                width:      14
+                height:     14
+                sourceSize: Qt.size(28, 28)
+                anchors.verticalCenter: parent.verticalCenter
+                source:     action.icon
+                smooth:     true
+                layer.enabled: true
+                layer.effect: MultiEffect {
+                    colorization:      1.0
+                    colorizationColor: action.tint
+                }
+            }
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text:           action.text
+                color:          actionMouse.containsMouse ? DockTheme.foreground : DockTheme.mutedForeground
+                font.family:    DockTheme.font
+                font.pixelSize: 12
+                font.weight:    Font.DemiBold
+            }
+        }
+
+        MouseArea {
+            id:           actionMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape:  Qt.PointingHandCursor
+            onClicked:    action.clicked()
+        }
+    }
+
+    // A script page's header in the dock's menu, the bar's MenuHeader in the dock's colors: icon (clickable), title, subtitle and
     // one button on the right (left and right click, like MenuHeaderButton).
     component Header: Item {
         id: header
@@ -413,6 +561,7 @@ Rectangle {
         readonly property var part: page.script.part
 
         Header {
+            id: pageHeader
             width:         parent.width
             icon:          page.script.icon
             iconSize:      Math.round(26 * page.script.iconScale)
@@ -487,15 +636,17 @@ Rectangle {
 
         Rectangle { width: parent.width; height: 1; color: DockTheme.border }
 
+        // The log takes whatever height the rest of the page leaves.
         Log {
             width:  parent.width
-            height: 26 + 1 + 8 * 22 // header and eight lines
+            height: Math.max(26 + 1 + 4 * 22, page.height - pageHeader.height - 3 - page.script.counters.length * 28 - openRow.height)
         }
 
         Rectangle { width: parent.width; height: 1; color: DockTheme.border }
 
         // Open log: the whole file in the floating terminal.
         Rectangle {
+            id: openRow
             width:  parent.width
             height: 38
             radius: 7

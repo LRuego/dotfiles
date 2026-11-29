@@ -9,8 +9,9 @@ import qs.services.tower
 
 // The phone remote's rail on the desktop: a floating window beside Waydroid, on the game's screen-edge side
 // (TowerDockService places it, parks it while the game is dragged and slides it back out from behind the game).
-// Auto-Run and Auto-Gem (click switches, right-click for more), next check, Bob and Ad Claims, the labs, quick actions
-// (relaunch a closed app, screenshot) and ⋯ for the Tower menu over the game.
+// The Tower's emblem on top (click: the menu, right-click: Launch, towerd on/off), then centred on the dock's height Auto-Run and Auto-Gem
+// (click switches, right-click for more), next check, Bob and Ad Claims and the labs; at the bottom quick actions
+// (screenshot). The emblem opens the Tower menu, centred over the game.
 // No health dot or tier/wave/run: those are the phone's, for when it can't see the game; here the game is right there.
 // Colors and fonts: DockTheme (Project Rend's Dark), the gem as on the phone.
 FloatingWindow {
@@ -257,10 +258,30 @@ FloatingWindow {
             color:        DockTheme.background
         }
 
+        // The Tower's emblem at the top (the menu; right click: Launch, towerd on/off), then the controls centred on the dock's
+        // height, where the hand is (not at the window's top corner), but never up under the emblem.
+        DockHero {
+            id: hero
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.top:       parent.top
+            anchors.topMargin: 10
+            open:      root.menuOpen
+            onClicked: root.menuOpen = !root.menuOpen
+        }
+
+        Sep {
+            id: heroSep
+            anchors.top:       hero.bottom
+            anchors.topMargin: 8
+        }
+
         Column {
-            anchors.fill:      parent
-            anchors.topMargin: 12
-            spacing:           6
+            id: controls
+            width:   parent.width
+            // Centred between the emblem and the quick actions.
+            readonly property real freeTop: heroSep.y + heroSep.height
+            y:       Math.max(freeTop + 20, Math.round(freeTop + (camera.y - freeTop - height) / 2))
+            spacing: 6
 
             ScriptButton {
                 partKey:   "run"
@@ -330,57 +351,19 @@ FloatingWindow {
             }
         }
 
-        // Quick actions, above ⋯
+        // Quick actions, at the bottom
         DockAction {
             id: camera
             anchors.horizontalCenter: parent.horizontalCenter
-            anchors.bottom:       more.top
-            anchors.bottomMargin: 8
+            anchors.bottom:       parent.bottom
+            anchors.bottomMargin: 10
             size:      root.buttonSize
             radius:    root.buttonRadius
             glyph:     "󰄀" // nf-md-camera
-            onClicked: TowerDockService.screenshotGame()
+            onClicked:      TowerDockService.screenshotGame(false)
+            onRightClicked: TowerDockService.screenshotGame(true) // the game and the dock
         }
 
-        // ⋯: the dock's menu (DockMenu), over the game
-        Rectangle {
-            id: more
-            width: root.buttonSize; height: root.buttonSize; radius: root.buttonRadius
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.bottom: parent.bottom
-            anchors.bottomMargin: 10
-            color: DockTheme.card
-            border.width: 1.25
-            border.color: root.menuOpen ? DockTheme.foreground : moreHover.hovered ? DockTheme.mutedForeground : DockTheme.border
-
-            HoverHandler { id: moreHover }
-
-            Row {
-                anchors.centerIn: parent
-                spacing: 4
-                Repeater {
-                    model: 3
-                    Rectangle { width: 4; height: 4; radius: 2; color: root.menuOpen ? DockTheme.foreground : DockTheme.dim }
-                }
-            }
-
-            // Rend or the Tower's Helium is closed: relaunch it from the menu's Apps.
-            Rectangle {
-                visible: TowerService.rendAddress === "" || TowerService.heliumAddress === ""
-                x:       parent.width - width - 5
-                y:       5
-                width:   6
-                height:  6
-                radius:  3
-                color:   DockTheme.warning
-            }
-
-            MouseArea {
-                anchors.fill: parent
-                cursorShape:  Qt.PointingHandCursor
-                onClicked:    root.menuOpen = !root.menuOpen
-            }
-        }
     }
 
     // --- LABS CARD ---
@@ -390,56 +373,14 @@ FloatingWindow {
                                         && !root.menuOpen
     readonly property real labsY: labsSection.parent.y + labsSection.y // its Column's top margin + its place in it
 
-    // --- ⋯ MENU ---
-    // The bar's Tower menu in the dock's colors (DockMenu), over the game at its width, its bottom level with ⋯'s and
-    // as tall as the page. Closes on ⋯, a click anywhere else, or when the dock parks (the game being dragged). A new
-    // popup each time it opens, like the labs card, so a drag can't leave it with an old placement.
+    // --- MENU ---
+    // The dock's menu (DockMenu) over the whole game, opened from the emblem: drawn by DockMenuOverlay (a layer above
+    // the windows, shell.qml) from these. Closes when the dock parks (the game being dragged).
     property bool menuOpen: false
-    readonly property var menuGame: TowerDockService.link.game ?? null
+    readonly property var heroItem: hero // a click on the emblem is its own toggle, not a click away from the menu
 
     Connections {
         target: TowerDockService
         function onShownChanged() { if (!TowerDockService.shown) root.menuOpen = false }
-    }
-
-    Loader {
-        active: root.menuOpen && TowerDockService.shown && root.menuGame !== null
-        sourceComponent: Component {
-            PopupWindow {
-                id: menuPopup
-
-                anchor.window:     root
-                anchor.edges:      Edges.Top | Edges.Left
-                anchor.gravity:    Edges.Top | Edges.Right // grows up from ⋯'s bottom edge
-                anchor.adjustment: PopupAdjustment.None
-                // x: the game's left edge (past the dock on the left; the game's width back from it on the right).
-                // y: ⋯'s bottom edge.
-                anchor.rect: Qt.rect(TowerDockService.side === "left" ? root.width : -(root.menuGame?.w ?? 0),
-                                     more.y + more.height, 1, 1)
-
-                implicitWidth:  root.menuGame?.w ?? 450
-                implicitHeight: Math.max(1, dockMenu.implicitHeight)
-                color:   "transparent"
-                visible: true
-
-                DockMenu {
-                    id: dockMenu
-                    width:            menuPopup.width
-                    height:           menuPopup.height
-                    open:             menuPopup.visible
-                    now:              root.now
-                    onCloseRequested: root.menuOpen = false
-
-                    HoverHandler { id: menuHover }
-                }
-
-                ClickAway {
-                    active:        menuPopup.visible
-                    key:           "towerdock-menu"
-                    inside:        [menuHover, moreHover, FocusService.openContextMenu]
-                    onClickedAway: root.menuOpen = false
-                }
-            }
-        }
     }
 }

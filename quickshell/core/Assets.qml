@@ -20,6 +20,9 @@ QtObject {
     readonly property string play:                  _resolve("icons/play-fill.svg")
     readonly property string settings:              _resolve("icons/gear-fill.svg")
     readonly property string flask:                 _resolve("icons/flask-fill.svg")
+    readonly property string close:                 _resolve("icons/x-bold.svg")
+    readonly property string power:                 _resolve("icons/power-bold.svg")
+    readonly property string camera:                _resolve("icons/camera-fill.svg")
 
     // --- LAUNCHER TABS ---
     readonly property string appsIcon:              _resolve("icons/squares-four-fill.svg")
@@ -49,6 +52,8 @@ QtObject {
     readonly property string towerGem:              _resolve("icons/tower/gem.svg")
     // The game's own gem (copied from towersuite's towerlink/assets/currencies/gem.png): the dock draws it like the phone does
     readonly property string towerGemGame:          _resolve("icons/tower/gem-game.png")
+    // The neon rainbow Tower (its own glow, transparent background): the dock's emblem (DockHero)
+    readonly property string towerNeonRainbow:      _resolve("icons/tower/tower-neon-rainbow.png")
     readonly property string towerFlask:            _resolve("icons/tower/flask.svg")
     readonly property string tailscaleIcon:         _resolve("app/tailscale-icon.svg")
     readonly property string tailscaleOn:           _resolve("app/tailscale-on.svg")

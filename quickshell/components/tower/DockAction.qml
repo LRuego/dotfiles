@@ -2,7 +2,8 @@
 import QtQuick
 import qs.core
 
-// A one-click action on the Tower dock (the quick actions above ⋯): a glyph in a button, brighter on hover.
+// A one-click action on the Tower dock (the quick actions at its bottom): a glyph in a button, brighter on hover; right
+// click: a second action (rightClicked), if the dock gives it one.
 Rectangle {
     id: root
 
@@ -10,6 +11,7 @@ Rectangle {
     property string glyph:  ""
     property bool   active: false // shown lit
     signal clicked()
+    signal rightClicked()
 
     width:  root.size
     height: root.size
@@ -35,6 +37,7 @@ Rectangle {
         anchors.fill: parent
         hoverEnabled: true
         cursorShape:  Qt.PointingHandCursor
-        onClicked:    root.clicked()
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
+        onClicked: mouse => mouse.button === Qt.RightButton ? root.rightClicked() : root.clicked()
     }
 }

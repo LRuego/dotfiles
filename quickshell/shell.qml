@@ -47,6 +47,16 @@ ShellRoot {
         model: Quickshell.screens
         LabsOverlay { hovered: towerDock.labsHovered; labsY: towerDock.labsY; now: towerDock.now }
     }
+    // The dock's menu, a frosted panel over the game (opened from the dock's emblem)
+    Variants {
+        model: Quickshell.screens
+        DockMenuOverlay {
+            open: towerDock.menuOpen
+            now:  towerDock.now
+            hero: towerDock.heroItem
+            onCloseRequested: towerDock.menuOpen = false
+        }
+    }
 
     // Always created so SUPER+SPACE only has to show it
     Launcher {}
