@@ -69,7 +69,7 @@ Picker {
         root.copy(ClipboardService.copySpec(item), shift)
     }
 
-    // Space (^o) opens the image in feh, e (^e) in satty, t (^t) copies its text or QR code, s saves it; all but saving
+    // Space (^o) opens the image in feh, e (^e) in the image editor, t (^t) copies its text or QR code, s saves it; all but saving
     // close the picker.
     function imageAction(action) {
         let item = root.current

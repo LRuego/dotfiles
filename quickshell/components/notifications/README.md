@@ -30,7 +30,7 @@ pacman -Sl    ┘                 → aurUpdates    ├─→ UpdatesSection →
 ### Popup System
 - **App grouping** — multiple notifications from the same app stack into one card with a badge counter instead of flooding the screen
 - **Hover pause** — hovering a card pauses its dismiss timer and resumes from where it left off when you leave
-- **Image previews** — automatically detects and displays images from screenshots (Satty), file transfers (Taildrop), and `image-path` hints
+- **Image previews** — automatically detects and displays images from screenshots, file transfers (Taildrop), and `image-path` hints
 - **Urgency styling** — critical notifications (`urgency = 2`) render with a red border via `Theme.urgent`, stay until dismissed and show even under DND
 - **Expiry** — the app's timeout is honoured (`0` = stays until dismissed, `-1` = `defaultTimeout`); a timeout only hides the popup, the notification stays live and clickable in the center
 - **Updates in place** — an app replacing its notification (progress, now playing, `notify-send -r`) refreshes the card without counting as new

@@ -81,8 +81,8 @@ Tabs **text · images · pinned**, drawn as Phosphor icons like the launcher's (
   that match a pin (same preview text, or the image it was pinned from) show the pin mark.
 - `d` (or `Ctrl+H`) deletes the entry from cliphist (and its pin); on the
   pinned tab it unpins.
-- Image actions: `Space` opens the image in feh, `e` in satty (it saves to `~/Pictures/Screenshots`, `Esc` copies the
-  edit), `t` copies the text or QR code in it (`scripts/ocr.sh read`, the SUPER+SHIFT+A text extractor's reading), `s` saves it
+- Image actions: `Space` opens the image in feh, `e` in the image editor (`components/editor/`; Ctrl+S saves to
+  `~/Pictures/Screenshots`, Esc copies the edit; webp and other formats Qt can't read go through a PNG), `t` copies the text or QR code in it (`scripts/ocr.sh read`, the SUPER+SHIFT+A text extractor's reading), `s` saves it
   to `~/Pictures/Clipboard/` with a notification. History images are decoded once to
   `$XDG_RUNTIME_DIR/quickshell/clip-open/`; pins use their own file. All but saving close the picker.
 
@@ -145,7 +145,7 @@ the filter. The arrows, `Enter` and the `Ctrl`/`Alt` keys work in both.
 | `t` | | skin tones / back |
 | `Space` (`Ctrl+O`) | images: open in feh | add to the picked row |
 | `Backspace` | | drop from the picked row |
-| `e` (`Ctrl+E`) | images: edit in satty | |
+| `e` (`Ctrl+E`) | images: edit in the image editor | |
 | `s` | images: save to `~/Pictures/Clipboard/` | |
 | `m` (`Ctrl+M`) | Markdown preview: raw / rendered | |
 | `o` (`Ctrl+O`) | text: open the link (browser) or path (`xdg-open`) | |

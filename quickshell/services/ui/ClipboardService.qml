@@ -306,7 +306,8 @@ Item {
     }
 
     // --- IMAGE ACTIONS ---
-    // view: feh, edit: satty (saves to Screenshots, Esc copies), save: copy to ~/Pictures/Clipboard,
+    // view: feh, edit: the image editor (`qs ipc call editor open`; Save writes to Screenshots, Esc copies; formats Qt
+    // can't read, like webp, go through a PNG), save: copy to ~/Pictures/Clipboard,
     // text: scripts/ocr.sh copies the text or QR code in it (the SUPER+SHIFT+A text extractor's reading, on a file).
     // History images are decoded once to $XDG_RUNTIME_DIR/quickshell/clip-open; pins use their own file.
     readonly property string _openDir: Paths.runtime + "/clip-open"
@@ -320,13 +321,14 @@ Item {
                                       : `${root._pictures}/Clipboard/${stamp}.${item.ext}`
         let run = {
             view: 'feh --scale-down --auto-zoom --image-bg black --title Clipboard "$1"',
-            edit: 'satty --filename "$1" --output-filename "$3"',
+            edit: 'f=$1; case $f in *.png|*.jpg|*.jpeg) ;; *) mkdir -p "$4" && magick "$f" "$4/clip-$$.png" '
+                  + '&& f=$4/clip-$$.png || exit 1 ;; esac; qs ipc call editor open "$f"',
             save: 'mkdir -p "${3%/*}" && cp "$1" "$3" && notify-send -a Clipboard -i "$3" "Image saved" "$3"',
             text: `"${root._ocr}" read "$1"`
         }[action]
         let decode = 'if [ -n "$2" ] && [ ! -s "$1" ]; then mkdir -p "${1%/*}"; '
                    + 'cliphist decode "$2" > "$1" || { rm -f "$1"; exit 1; }; fi; '
-        return ["sh", "-c", decode + run, "sh", src, item.key ? "" : item.id, out]
+        return ["sh", "-c", decode + run, "sh", src, item.key ? "" : item.id, out, Paths.runtime + "/editor"]
     }
 
     // Drops the history entry (and its pin), or just the pin for a pinned entry.

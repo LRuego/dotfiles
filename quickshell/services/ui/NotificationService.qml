@@ -28,7 +28,6 @@ Item {
 
     Component.onCompleted: {
         appRules = [
-            { match: "satty", transient: true, icon: "satty" },
             // The capture overlay (scripts/capture.sh and ocr.sh send through notify-send, whose -i never reaches
             // appIcon, so the icon comes from here). Recordings stay in history, to find the file later.
             { match: "text extraction", transient: true, icon: Assets.captureText },
@@ -258,7 +257,7 @@ Item {
             previewImage = n.image;
         }
 
-        // 2. Local path in body text (e.g. Satty: 'Saved to "/home/..."'); must start a word so URLs never match
+        // 2. Local path in body text (e.g. 'Saved to "/home/..."'); must start a word so URLs never match
         if (previewImage === "") {
             let bodyStr = String(n.body);
             let match   = bodyStr.match(/"(\/[^"]+\.(?:jpg|jpeg|png|gif|webp|svg|ppm))"/i)
