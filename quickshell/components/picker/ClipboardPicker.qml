@@ -69,7 +69,8 @@ Picker {
         root.copy(ClipboardService.copySpec(item), shift)
     }
 
-    // Space (^o) opens the image in feh, e (^e) in satty, s saves it; viewing and editing close the picker.
+    // Space (^o) opens the image in feh, e (^e) in satty, t (^t) copies its text or QR code, s saves it; all but saving
+    // close the picker.
     function imageAction(action) {
         let item = root.current
         if (!item?.image) return
@@ -94,6 +95,8 @@ Picker {
             root.imageAction("view")
         } else if (root.current?.image && ((ctrl && key === Qt.Key_E) || cmd === "e")) {
             root.imageAction("edit")
+        } else if (root.current?.image && ((ctrl && key === Qt.Key_T) || cmd === "t")) {
+            root.imageAction("text")
         } else if (root.current?.image && cmd === "s") {
             root.imageAction("save")
         } else if (root._markdown && ((ctrl && key === Qt.Key_M) || cmd === "m")) {
@@ -114,8 +117,8 @@ Picker {
         let item = root.current
         if (!item) return [[keys.tab, "tab"]].concat(root.leaveHints)
         // Images trade the move hint for their actions.
-        let image = !item.image ? [] : root.searching ? [["^o", "view"], ["^e", "edit"]]
-                  : [["spc", "view"], ["e", "edit"], ["s", "save"]]
+        let image = !item.image ? [] : root.searching ? [["^o", "view"], ["^e", "edit"], ["^t", "text"]]
+                  : [["spc", "view"], ["e", "edit"], ["t", "text"], ["s", "save"]]
         let open  = item.image || root._openTarget === "" ? []
                   : [[root.searching ? "^o" : "o", /^https?:\/\//.test(root._openTarget) ? "open link" : "open"]]
         let focus = root.searching || item.image || !root.previewVisible ? []

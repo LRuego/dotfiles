@@ -82,8 +82,9 @@ Tabs **text · images · pinned**, drawn as Phosphor icons like the launcher's (
 - `d` (or `Ctrl+H`) deletes the entry from cliphist (and its pin); on the
   pinned tab it unpins.
 - Image actions: `Space` opens the image in feh, `e` in satty (it saves to `~/Pictures/Screenshots`, `Esc` copies the
-  edit), `s` saves it to `~/Pictures/Clipboard/` with a notification. History images are decoded once to
-  `$XDG_RUNTIME_DIR/quickshell/clip-open/`; pins use their own file. Viewing and editing close the picker.
+  edit), `t` copies the text or QR code in it (`scripts/ocr.sh read`, the SUPER+SHIFT+A text extractor's reading), `s` saves it
+  to `~/Pictures/Clipboard/` with a notification. History images are decoded once to
+  `$XDG_RUNTIME_DIR/quickshell/clip-open/`; pins use their own file. All but saving close the picker.
 
 ## Emoji
 - Data: `assets/emoji.tsv` from `scripts/build_emoji.py`: Unicode's `emoji-test.txt` (order, groups, names) and

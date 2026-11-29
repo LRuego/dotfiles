@@ -306,10 +306,12 @@ Item {
     }
 
     // --- IMAGE ACTIONS ---
-    // view: feh, edit: satty (saves to Screenshots, Esc copies), save: copy to ~/Pictures/Clipboard.
+    // view: feh, edit: satty (saves to Screenshots, Esc copies), save: copy to ~/Pictures/Clipboard,
+    // text: scripts/ocr.sh copies the text or QR code in it (the SUPER+SHIFT+A text extractor's reading, on a file).
     // History images are decoded once to $XDG_RUNTIME_DIR/quickshell/clip-open; pins use their own file.
     readonly property string _openDir: Paths.runtime + "/clip-open"
     readonly property string _pictures: Paths.home + "/Pictures"
+    readonly property string _ocr: Quickshell.shellPath("scripts/ocr.sh")
 
     function imageCommand(item, action) {
         let src   = item.key ? item.image : `${root._openDir}/${item.id}.${item.ext}`
@@ -319,7 +321,8 @@ Item {
         let run = {
             view: 'feh --scale-down --auto-zoom --image-bg black --title Clipboard "$1"',
             edit: 'satty --filename "$1" --output-filename "$3"',
-            save: 'mkdir -p "${3%/*}" && cp "$1" "$3" && notify-send -a Clipboard -i "$3" "Image saved" "$3"'
+            save: 'mkdir -p "${3%/*}" && cp "$1" "$3" && notify-send -a Clipboard -i "$3" "Image saved" "$3"',
+            text: `"${root._ocr}" read "$1"`
         }[action]
         let decode = 'if [ -n "$2" ] && [ ! -s "$1" ]; then mkdir -p "${1%/*}"; '
                    + 'cliphist decode "$2" > "$1" || { rm -f "$1"; exit 1; }; fi; '
