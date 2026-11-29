@@ -29,11 +29,17 @@ Item {
 
     property bool daemonActive: false
 
-    // For ServiceNotices: real daemon starts/stops, launch results, service toggle failures.
-    signal daemonChanged(bool active)
+    // For ServiceNotices: real daemon starts/stops (byUser: asked for here in the last 15 s, so the user already knows),
+    // launch failures, service toggle failures. A finished launch says nothing.
+    signal daemonChanged(bool active, bool byUser)
     signal launchFailed(string reason)
-    signal launchDone(int workspace)
     signal serviceToggleFailed(string action, string error)
+
+    property real _userServiceAt: 0 // when a start/stop was last asked for here (ms)
+    function _startService() {
+        root._userServiceAt = Date.now()
+        Quickshell.execDetached(["systemctl", "--user", "start", root.serviceName])
+    }
     property var  status:       ({})
 
     // Each part: enabled, state (off|idle|busy|waiting|error), detail, error, next, plus stats.
@@ -91,7 +97,7 @@ Item {
     // key: "run" | "gem"; starts the service too if it's down.
     function setPart(key, on) {
         Quickshell.execDetached([root.daemonPath, "set", key, on ? "on" : "off"])
-        if (on && !root.daemonActive) Quickshell.execDetached(["systemctl", "--user", "start", root.serviceName])
+        if (on && !root.daemonActive) root._startService()
     }
 
     function togglePart(key) {
@@ -101,6 +107,7 @@ Item {
     // Starts or stops towerd.service; the started/stopped notification comes from the status change.
     function toggleService() {
         if (serviceToggle.running) return
+        root._userServiceAt = Date.now()
         serviceToggle.command = ["systemctl", "--user", root.daemonActive ? "stop" : "start", root.serviceName]
         serviceToggle.running = true
     }
@@ -108,7 +115,7 @@ Item {
     // key: "run" | "gem"; dryRun detects and logs without tapping. Works while the part is off.
     function runOnce(key, dryRun) {
         Quickshell.execDetached([root.daemonPath, "run", key].concat(dryRun ? ["--dry"] : []))
-        if (!root.daemonActive) Quickshell.execDetached(["systemctl", "--user", "start", root.serviceName])
+        if (!root.daemonActive) root._startService()
     }
 
     // Opens the part's full log in the floating terminal (term-float window rule); says so if there's none yet.
@@ -167,7 +174,7 @@ Item {
     function _setActive(active) {
         // Only on a real change: the first state after a reload is just learned.
         if (root._statusKnown && active !== root.daemonActive)
-            root.daemonChanged(active)
+            root.daemonChanged(active, Date.now() - root._userServiceAt < 15000)
         root.daemonActive = active
         root._statusKnown = true
     }
@@ -178,10 +185,44 @@ Item {
     function launch() {
         if (root.launching) return
         root._stopSequence()
+        root._reopening    = false
+        root._keepFailedAt = 0 // the user asked: reopening may try again
         root.launching = true
         root._step("Checking apps")
         prereqProcess.running = true
     }
+
+    // --- KEEP TOGETHER ---
+    // While the game is open (Waydroid), Project Rend and the Tower's Helium are kept open with it: one closed (by
+    // accident, or crashed) is reopened and put back in place at once (its closewindow event, not the next client
+    // list), the same way Launch does it, without
+    // touching Waydroid or Android. Waydroid itself is never reopened here (towerd's recovery owns that). Off with
+    // UserConfig.towerKeepApps. After a failed reopen it waits 10 minutes before trying on its own again.
+    readonly property bool keepApps: UserConfig.towerKeepApps
+    readonly property bool appsMissing: root.waydroidAddress !== "" && (root.rendAddress === "" || root.heliumAddress === "")
+    property real _keepFailedAt: 0
+
+    onAppsMissingChanged: root.appsMissing ? keepTimer.restart() : keepTimer.stop()
+    onLaunchingChanged:    if (!root.launching && root.appsMissing) keepTimer.restart()
+
+    Timer {
+        id:       keepTimer
+        interval: 250 // just enough for a regroup's close/open pair to settle
+        onTriggered: {
+            if (!root.keepApps || !root.appsMissing || root.launching) return
+            if (Date.now() - root._keepFailedAt < 600000) return
+            root._stopSequence()
+            root.launching  = true
+            root._reopening = true
+            root._keepStartedAt = Date.now()
+            console.log(`tower: reopening ${root.rendAddress === "" ? "Project Rend" : "Helium"}`)
+            // A client list from after the close first, so nothing below sees the closed window as still there.
+            root._waitFor("the window list", 3000, () => true, () => root._startRend())
+        }
+    }
+    property bool _reopening: false // the running sequence is a reopen, not the user's Launch
+    property real _keepStartedAt: 0
+    onLaunchFailed: if (root._reopening) root._keepFailedAt = Date.now()
 
     // `qs ipc call tower layout`: towerd runs this after its crash recovery restarts Waydroid. Keep the name (towersuite
     // calls it); it opens whatever is missing.
@@ -217,6 +258,13 @@ Item {
     Connections {
         target: Hyprland
         function onRawEvent(event) {
+            // Rend or the Tower's Helium closing: forget it now, so keeping them together starts without waiting
+            // for the next client list.
+            if (event.name === "closewindow") {
+                let address = "0x" + String(event.data).split(",")[0].replace(/^0x/, "")
+                if (address === root.rendAddress)   root.rendAddress   = ""
+                if (address === root.heliumAddress) root.heliumAddress = ""
+            }
             if (["openwindow", "closewindow", "movewindowv2", "changefloatingmode", "moveintogroup", "moveoutofgroup",
                  "togglegroup", "fullscreen", "activewindowv2"].includes(event.name)) clientsDebounce.restart()
         }
@@ -224,7 +272,7 @@ Item {
 
     Timer {
         id:          clientsDebounce
-        interval:    150
+        interval:    root.launching ? 40 : 150 // during a launch, each step waits on the next window event
         onTriggered: root.refreshClients()
     }
 
@@ -302,6 +350,7 @@ Item {
 
     function _step(text) {
         root.launchStep = text
+        if (root._reopening) console.log(`tower: ${text} (+${Date.now() - root._keepStartedAt} ms)`)
     }
 
     function _stopSequence() {
@@ -320,7 +369,7 @@ Item {
         root.launching  = false
         root.launchStep = ""
         if (root.rendAddress !== "") HyprlandService.focusWindow(root.rendAddress)
-        root.launchDone(root.workspace)
+        if (root._reopening) console.log(`tower: reopened in ${Date.now() - root._keepStartedAt} ms`)
     }
 
     // Game to the front inside the full UI (adb), never `waydroid app launch`: that gives the game its own window.
@@ -348,6 +397,15 @@ Item {
         root._step("Starting Helium")
         if (root._groupedHelium(rendAddress)) {
             root._done()
+            return
+        }
+        // The Tower's Helium is still open (Rend was closed and reopened): back into the new group, not a second one.
+        let kept = root.heliumAddress
+        if (kept !== "" && root._byAddress(kept)) {
+            root._step("Grouping Project Rend and Helium")
+            root._joinGroup(rendAddress, kept)
+            root._waitFor("Helium to join Rend's group", 5000,
+                          () => root._byAddress(rendAddress)?.grouped.includes(kept), () => root._done())
             return
         }
         HyprlandService.focusWindow(rendAddress)

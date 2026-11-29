@@ -24,6 +24,8 @@ Item {
     property string towerHeliumProfile:  "Profile 1"
     property int    towerWaydroidWidth:  450 // Waydroid's width (hyprland.lua's tower_layout places it); Auto-Run's retry_button.png is matched at this size
     property int    towerWorkspace:      5
+    // While the game is open, reopen Project Rend or the Tower's Helium if one closes (TowerService, "KEEP TOGETHER").
+    property bool   towerKeepApps:       true
     // The dock beside the game, on its screen-edge side (Auto-Run/Auto-Gem, counts, labs, the menu); see components/tower/.
     property bool   towerDock:           false
     property int    towerDockWidth:      58 // the whole strip beside the game

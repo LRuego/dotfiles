@@ -102,14 +102,14 @@ Singleton {
     // --- THE TOWER ---
     Connections {
         target: TowerService
-        function onDaemonChanged(active) {
-            root._post({ source: "The Tower", title: active ? "Service started" : "Service stopped", icon: Assets.towerApp, timeout: 1500 })
+        // Only what the user didn't just do: towerd stopping or starting on its own (a crash, its recovery), and
+        // failures. Their own start/stop shows on the emblem, and a launch that worked says nothing.
+        function onDaemonChanged(active, byUser) {
+            if (byUser) return
+            root._post({ source: "The Tower", title: active ? "Service started" : "Service stopped", icon: Assets.towerApp, timeout: 2500 })
         }
         function onLaunchFailed(reason) {
             root._post({ source: "The Tower", title: "Launch failed", body: reason, icon: Assets.towerApp, timeout: 4000 })
-        }
-        function onLaunchDone(workspace) {
-            root._post({ source: "The Tower", title: `Ready on workspace ${workspace}`, icon: Assets.towerApp, timeout: 2500 })
         }
         function onServiceToggleFailed(action, error) {
             root._post({ source: "The Tower", title: `Couldn't ${action} ${TowerService.serviceName}`, body: error,
