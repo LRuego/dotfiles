@@ -4,6 +4,6 @@
 feh --scale-down --draw-tinted \
     --info ";echo %N; echo %wx%h · %S · zoom %z" \
     --action1 ";[Copy]wl-copy < %F" \
-    --action2 ";[Edit in satty]setsid -f satty --filename %F >/dev/null 2>&1" \
+    --action2 ";[Edit]qs ipc call editor open %F >/dev/null 2>&1" \
     --action3 "[Trash]trash-put %F" \
     --action4 ";[Open in yazi]setsid -f ghostty -e yazi %F >/dev/null 2>&1"

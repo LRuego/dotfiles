@@ -11,7 +11,7 @@ toggle_pause
 toggle_keep_vp
 toggle_exif E
 
-# Actions from `themes`: y copy, e edit in satty, D trash, O open in yazi
+# Actions from `themes`: y copy, e edit (Quickshell's image editor), D trash, O open in yazi
 action_0 Return
 action_1 y
 action_2 e

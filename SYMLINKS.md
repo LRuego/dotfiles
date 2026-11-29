@@ -12,7 +12,6 @@ Repo paths (relative to this directory) and where they are linked on the system.
 | `lazygit/` | `~/.config/lazygit` |
 | `nvim/` | `~/.config/nvim` |
 | `quickshell/` | `~/.config/quickshell` |
-| `satty/` | `~/.config/satty` |
 | `starship/` | `~/.config/starship` |
 | `wayvnc/` | `~/.config/wayvnc` |
 | `xdg-desktop-portal/` | `~/.config/xdg-desktop-portal` |

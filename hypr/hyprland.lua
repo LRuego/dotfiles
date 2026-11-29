@@ -321,11 +321,12 @@ hl.window_rule({
 
 hl.window_rule({ name = "openrgb",          match = { class = "^org.openrgb.OpenRGB$" }, float = true })
 
+-- The image editor's windows (Quickshell, components/editor/EditorWindow.qml): floating, the size of a lone tile
+-- (lone_tile_windows, below)
 hl.window_rule({
-    name   = "satty",
-    match  = { class = "^com.gabm.satty$" },
+    name   = "editor",
+    match  = { class = "^org\\.quickshell$", title = "^Editor — .*$" }, -- the whole title must match
     float  = true,
-    center = true,
 })
 
 -- Albion
@@ -666,6 +667,7 @@ end
 -- outer gaps (the Tower room's wider one on its workspace) and the border, read when the window opens. Size rules
 -- can't compute that, so they're resized and moved once open.
 local lone_tile_windows = {
+    { class = "^org%.quickshell$", title = "^Editor — " }, -- the image editor (rule "editor")
     { class = "^org%.pwmt%.zathura$" }, -- rule "zathura"
 }
 
@@ -876,7 +878,7 @@ end)
 
 -- Capture overlay (Quickshell GlobalShortcuts in components/capture/CaptureOverlay.qml): the screen freezes, then
 -- click a window, the desktop (whole monitor) or drag a region; 1–4 switch modes, Tab the mode's option, Esc cancels.
-bind("SHIFT + S", hl.dsp.global("quickshell:captureShot"))   -- screenshot → satty (Tab: save + copy)
+bind("SHIFT + S", hl.dsp.global("quickshell:captureShot"))   -- screenshot → edit in place (Tab: save + copy)
 bind("SHIFT + A", hl.dsp.global("quickshell:captureText"))   -- text or a QR code to the clipboard
 bind("SHIFT + P", hl.dsp.global("quickshell:captureColor"))  -- the color under the loupe
 bind("SHIFT + R", hl.dsp.global("quickshell:captureRecord")) -- record (again while recording: stop)
