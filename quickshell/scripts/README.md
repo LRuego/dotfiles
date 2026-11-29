@@ -82,7 +82,7 @@ downloaded at runtime.
 ## capture.sh
 
 The capture overlay's grabs and what a pick turns into (`services/ui/capture/CaptureService.qml`, SUPER+SHIFT+S/A/P/R).
-Needs grim, jq, ImageMagick, zbar, Python, satty, wl-clipboard.
+Needs grim, jq, ImageMagick, zbar, Python, wl-clipboard.
 
 **Arguments:**
 - `scan DIR [--codes] NAME...`: grabs each monitor (`grim -o`) to `DIR/NAME.ppm`, lists the windows, and with
@@ -90,13 +90,15 @@ Needs grim, jq, ImageMagick, zbar, Python, satty, wl-clipboard.
   numbered siblings older than 5 minutes are removed
 - `codes DIR NAME...`: the QR codes on grabs already taken (switching to text mode)
 - `text DIR X Y W H SCREENS [--one-line]`: reads a region of the desktop (`ocr.sh read`)
-- `shot DIR X Y W H SCREENS [--quick]`: a region as a screenshot in `~/Pictures/Screenshots`: opens it in satty, or
-  with `--quick` saves and copies it with a "Screenshot" notification (a preview through `image-path`, the card's
-  copy/open icons through `x-quickshell-file`)
+- `shot DIR X Y W H SCREENS`: quick copy: a region as a screenshot in `~/Pictures/Screenshots`, saved and copied with
+  a "Screenshot" notification (a preview through `image-path`, the card's copy/open icons through `x-quickshell-file`)
+- `crop DIR X Y W H SCREENS OUT`: a region into the file `OUT`: the capture overlay's edit stage, finished (its
+  annotations are drawn on it, `EditorExport`)
 - `pixel DIR NAME X Y SW SH`: prints `R G B` of one pixel of `DIR/NAME.ppm`, `X Y` in the logical coordinates of an
   `SWxSH` screen (the color mode's fallback)
 
-`text`, `shot` and `pixel` remove `DIR` once they've used the grabs (~22 MB per 5120×1440 monitor, in RAM).
+`text`, `shot`, `crop` and `pixel` remove `DIR` once they've used the grabs (~22 MB per 5120×1440 monitor, in RAM),
+through `drop()`, which only ever removes a numbered folder inside a folder named `capture`.
 
 `text` and `shot` regions are in global logical coordinates and may span monitors; `SCREENS` is
 `NAME:X,Y,W,H;...` (each monitor's logical place). The region is cut from every grab it touches (`DIR/NAME.ppm`): on one

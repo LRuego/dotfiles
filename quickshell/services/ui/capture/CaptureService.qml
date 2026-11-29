@@ -6,14 +6,15 @@ import Quickshell.Io
 import qs.core
 import qs.services.system
 import qs.services.ui
+import qs.services.ui.editor
 import "../../../lib/qrContent.js" as QrContent
 import "../../../lib/colorFormat.js" as ColorFormat
 
 // The capture overlay (components/capture/): one session of picking on the frozen screen, in one of four modes:
 // screenshot (SUPER+SHIFT+S), text (SUPER+SHIFT+A), color (SUPER+SHIFT+P), record (SUPER+SHIFT+R). Holds every
 // monitor's grab and the windows and QR codes on them (scripts/capture.sh), and turns a pick into its result: a
-// screenshot (capture.sh shot), text (capture.sh text), a code or a color (copied or opened here), a recording
-// (RecordService).
+// screenshot (the edit stage, or capture.sh shot --quick), text (capture.sh text), a code or a color (copied or
+// opened here), a recording (RecordService).
 Singleton {
     id: root
 
@@ -32,11 +33,19 @@ Singleton {
     property var    windows:  []
     // This freeze's grabs (DIR/NAME.ppm): a folder of its own, removed by whatever is last to use it
     property string dir:      ""
+    // The edit stage (a screenshot pick with quick copy off): the overlay stays frozen and the region is annotated
+    // and adjusted on it (CaptureState.doc: global logical coordinates, its crop the region; the HUD becomes the
+    // toolbar). editRegion: where it started. exportFile: the region cut from the grabs once it's finished, which the
+    // overlay's EditorExport draws the annotations on.
+    property bool   editing:      false
+    property rect   editRegion:   Qt.rect(0, 0, 0, 0)
+    property string exportFile:   ""
+    property string exportAction: ""
 
     // --- OPTIONS ---
     // Tab toggles the mode's own option (a and m the recording's audio); all kept between sessions.
     property bool   oneLine:     false // text: join what's read into one line
-    property bool   quick:       false // shot: save and copy straight away instead of opening satty
+    property bool   quick:       false // shot: save and copy straight away instead of editing
     property string colorFormat: "hex" // color: hex, rgb, hsl
     property bool   gif:         false // record: make a GIF when it stops
     property bool   audio:       true  // record: desktop audio
@@ -46,7 +55,7 @@ Singleton {
 
     property var  _frozen:  []    // screens whose overlay shows this freeze's frame
     property var  _frames:  ({})  // screen name -> { w, h } of its grab
-    property var  _pending: null  // capture.sh arguments for a pick made before the grabs were done
+    property var  _pending: null  // a pick made before the grabs were done: capture.sh arguments, or a function
     property var  _codes:   []    // codes read so far, published when the scan ends
     property bool _handedOff: false // a script got this freeze's folder and removes it itself
 
@@ -62,12 +71,14 @@ Singleton {
         }
         if (RecordService.busy && mode === "record") return
         root.mode = mode
+        root.editing = false
+        root.exportFile = ""
         root.active = true
         root._freeze()
     }
 
     function setMode(mode) {
-        if (!root.modes.includes(mode)) return
+        if (!root.modes.includes(mode) || root.editing) return
         root.mode = mode
         root._needCodes()
     }
@@ -84,6 +95,16 @@ Singleton {
 
     function cancel() {
         if (!root.active) return
+        if (root.editing) return root.endEdit()
+        root._close()
+    }
+
+    // The edit stage is done (copied, saved or discarded, the export written): its crop goes, the overlay closes.
+    function endEdit() {
+        if (!root.editing) return
+        EditorService.removeTemp(root.exportFile)
+        root.exportFile = ""
+        root.editing = false
         root._close()
     }
 
@@ -106,10 +127,8 @@ Singleton {
             root._close()
             return RecordService.start("region", r, root._recordOpts())
         }
-        let screens = Array.from(Quickshell.screens).map(s => `${s.name}:${s.x},${s.y},${s.width},${s.height}`)
-                                                    .join(";")
-        let args = [root.mode === "shot" ? "shot" : "text", root.dir].concat(geo.map(String), [screens])
-        if (root.mode === "shot" && root.quick) args.push("--quick")
+        if (root.mode === "shot" && !root.quick) return root._startEdit(geo)
+        let args = [root.mode === "shot" ? "shot" : "text", root.dir].concat(geo.map(String), [root._screens()])
         if (root.mode === "text" && root.oneLine) args.push("--one-line")
         root._handOff(args)
     }
@@ -182,6 +201,41 @@ Singleton {
                 let v = text.trim().split(/\s+/).map(Number)
                 if (v.length === 3 && v.every(n => n >= 0 && n <= 255)) root.pickColor(v[0], v[1], v[2])
             }
+        }
+    }
+
+    // --- EDIT ---
+    function _startEdit(geo) {
+        root.editRegion = Qt.rect(geo[0], geo[1], geo[2], geo[3])
+        root.editing = true
+    }
+
+    // The document finished (CaptureState): a discard closes; a copy or save cuts the (possibly resized) region from
+    // the grabs (capture.sh crop, stitched across monitors, which removes them) for the overlay's export.
+    function finishEdit(action, region) {
+        if (!root.editing) return
+        if (action === "discard") return root.endEdit()
+        let geo = [region.x, region.y, region.width, region.height].map(v => Math.round(v))
+        exportJob.action = action
+        exportJob.file = `${root._base}/edit-${Date.now()}.png`
+        exportJob.command = [Quickshell.shellPath("scripts/capture.sh"), "crop", root.dir]
+                            .concat(geo.map(String), [root._screens(), exportJob.file])
+        root._handedOff = true
+        if (root.grabbed) exportJob.running = true
+        else root._pending = () => { exportJob.running = true }
+    }
+
+    Process {
+        id: exportJob
+        property string file:   ""
+        property string action: "copy"
+        onExited: code => {
+            if (code !== 0) {
+                EditorService.removeTemp(exportJob.file)
+                return root.endEdit()
+            }
+            root.exportAction = exportJob.action
+            root.exportFile = exportJob.file
         }
     }
 
@@ -282,8 +336,10 @@ Singleton {
     function _gotGrabs() {
         if (root.grabbed) return
         root.grabbed = true
-        if (root._pending) root._run(root._pending)
+        let p = root._pending
         root._pending = null
+        if (typeof p === "function") p()
+        else if (p) root._run(p)
     }
 
     // --- HELPERS ---
@@ -309,6 +365,10 @@ Singleton {
         if (root._handedOff || !/^\d+$/.test(root.dir.slice(root._base.length + 1))
                 || !root.dir.startsWith(root._base + "/")) return
         Quickshell.execDetached(["rm", "-rf", "--", root.dir])
+    }
+
+    function _screens() {
+        return Array.from(Quickshell.screens).map(s => `${s.name}:${s.x},${s.y},${s.width},${s.height}`).join(";")
     }
 
     function _run(args) {

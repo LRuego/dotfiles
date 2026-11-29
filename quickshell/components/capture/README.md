@@ -5,7 +5,7 @@ frozen frame:
 
 | key | mode | click | drag | Tab |
 |---|---|---|---|---|
-| SUPER+SHIFT+S | screenshot | a window, or the desktop for the whole monitor | a region | **quick copy**: saved and copied instead of opening satty |
+| SUPER+SHIFT+S | screenshot | a window, or the desktop for the whole monitor | a region | **quick copy**: saved and copied instead of edited |
 | SUPER+SHIFT+A | text | a QR code: opens it (a link in the browser), Shift+click copies it | a region: its text, or the code in it | **one line**: wrapped lines joined |
 | SUPER+SHIFT+P | color | copies the pixel under the loupe | – | the format: HEX → RGB → HSL |
 | SUPER+SHIFT+R | record | a window, or the desktop for the whole monitor | a region | **GIF**; `a` desktop audio (on), `m` mic (off) |
@@ -20,6 +20,13 @@ monitor it covers most, and the HUD says so.
 In the overlay, `1`–`4` (or a click on the HUD's mode strip) switch modes, Esc or a right click cancels.
 The same key again closes it, another mode's key switches to that mode, and SUPER+SHIFT+R while recording stops the
 recording. Options are kept for the next time (until Quickshell restarts).
+
+A screenshot pick (quick copy off) goes to the **edit stage**, like ShareX: the overlay stays frozen, the region keeps
+handles to resize it (the pointer tool moves it from inside, the crop tool drags a new one), and the HUD's mode strip
+gives way to the region's size and the image editor's toolbar (`components/editor/`, its README; no mode switching
+there). Annotations go anywhere on the desktop, across monitors; what's outside the region is cut. Enter or Esc copies
+and closes, Ctrl+S saves too, Ctrl+W (or the same key again) discards. Finishing cuts the region from the grabs at full
+resolution and draws the annotations on it (`EditorExport`).
 
 ## Files
 | file | what |

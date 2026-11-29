@@ -7,6 +7,7 @@ import Quickshell.Hyprland
 import qs.core
 import qs.services.ui
 import qs.services.ui.capture
+import qs.components.editor
 
 // The capture overlay (CaptureService): a window on every monitor showing its frozen frame, darkened but for what a
 // click would take, in one of four modes. The monitors act as one desktop: the pointer, the drag and the target live
@@ -83,6 +84,8 @@ Scope {
                 readonly property bool inside: CaptureState.moved && CaptureState.pointerScreen === win.name
 
                 readonly property string mode: CaptureService.mode
+                // The edit stage: a screenshot being annotated on the frozen screen (CaptureState.doc), every monitor
+                readonly property bool editing: CaptureService.editing
                 readonly property var codesHere: win.mode === "text"
                                                  ? CaptureService.codes.filter(c => c.screen === win.name) : []
                 readonly property color tone: CaptureState.tone
@@ -97,6 +100,21 @@ Scope {
                 // Record mode shows the live screen instead (a recording is of the live screen; its targets come from
                 // the window list): the frame fades out, and back in when leaving record mode, still the moment the
                 // overlay opened, which the grabs hold.
+                // The edit stage's export (EditorExport): the crop with the annotations at full resolution, drawn
+                // once by the first monitor's window, under the frozen frame where it's never seen.
+                Loader {
+                    active: CaptureService.exportFile !== "" && win.name === (Quickshell.screens[0]?.name ?? "")
+                    sourceComponent: Component {
+                        EditorExport {
+                            source: CaptureService.exportFile
+                            doc:    CaptureState.doc
+                            region: CaptureState.doc.crop
+                            action: CaptureService.exportAction
+                            onDone: CaptureService.endEdit()
+                        }
+                    }
+                }
+
                 ScreencopyView {
                     id: frameView
                     anchors.fill:  parent
@@ -115,18 +133,39 @@ Scope {
                     anchors.fill:    parent
                     hoverEnabled:    true
                     acceptedButtons: Qt.LeftButton | Qt.RightButton
-                    cursorShape:     CaptureState.hoverCode ? Qt.PointingHandCursor : Qt.CrossCursor
+                    cursorShape: {
+                        if (win.editing) {
+                            let h = CaptureState.handleUnder
+                            return h === "tl" || h === "br" ? Qt.SizeFDiagCursor : h === "tr" || h === "bl" ? Qt.SizeBDiagCursor
+                                 : h === "t" || h === "b" ? Qt.SizeVerCursor : h === "l" || h === "r" ? Qt.SizeHorCursor
+                                 : CaptureState.doc.tool === "pointer" ? Qt.ArrowCursor : Qt.CrossCursor
+                        }
+                        return CaptureState.hoverCode ? Qt.PointingHandCursor : Qt.CrossCursor
+                    }
 
                     onEntered: CaptureState.move(win.ox + mouseX, win.oy + mouseY)
                     onPositionChanged: mouse => {
+                        if (win.editing)
+                            return CaptureState.editMove(win.ox + mouse.x, win.oy + mouse.y,
+                                                         (mouse.modifiers & Qt.ShiftModifier) !== 0)
                         CaptureState.move(win.ox + mouse.x, win.oy + mouse.y)
                         if (win.mode === "color") sampler.requestPaint()
                     }
                     onPressed: mouse => {
                         if (win.overHud(mouse.x, mouse.y)) return
+                        if (win.editing) {
+                            if (mouse.button === Qt.LeftButton)
+                                CaptureState.editPress(win.ox + mouse.x, win.oy + mouse.y,
+                                                       (mouse.modifiers & Qt.ShiftModifier) !== 0)
+                            return
+                        }
                         if (mouse.button === Qt.LeftButton) CaptureState.press(win.ox + mouse.x, win.oy + mouse.y)
                     }
                     onReleased: mouse => {
+                        if (win.editing) {
+                            if (mouse.button === Qt.LeftButton) CaptureState.editRelease(win.ox + mouse.x, win.oy + mouse.y)
+                            return
+                        }
                         let gx = win.ox + mouse.x, gy = win.oy + mouse.y
                         if (!CaptureState.dragging && win.overHud(mouse.x, mouse.y)) return CaptureState.abort()
                         if (win.mode === "color" && mouse.button === Qt.LeftButton) {
@@ -164,7 +203,7 @@ Scope {
 
                     // The undimmed area: CaptureState's target in this screen's coordinates (off the screen when the
                     // target is on another monitor, which dims all of this one). Nothing is dimmed in color mode. It
-                    // glides between targets and snaps to the drag.
+                    // glides between targets and snaps to the drag (and to the edit stage's region handles).
                     Item {
                         id: spot
                         readonly property bool full: win.mode === "color"
@@ -173,10 +212,32 @@ Scope {
                         y:      Math.round(full ? 0 : t.y - win.oy)
                         width:  Math.round(full ? ui.width : t.width)
                         height: Math.round(full ? ui.height : t.height)
-                        Behavior on x      { enabled: !CaptureState.dragging; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
-                        Behavior on y      { enabled: !CaptureState.dragging; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
-                        Behavior on width  { enabled: !CaptureState.dragging; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
-                        Behavior on height { enabled: !CaptureState.dragging; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+                        Behavior on x      { enabled: !CaptureState.dragging && !CaptureState.editing; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+                        Behavior on y      { enabled: !CaptureState.dragging && !CaptureState.editing; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+                        Behavior on width  { enabled: !CaptureState.dragging && !CaptureState.editing; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+                        Behavior on height { enabled: !CaptureState.dragging && !CaptureState.editing; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+                    }
+
+                    // --- ANNOTATIONS ---
+                    // The edit stage's document, in global coordinates, under the dim: what's outside the region is cut
+                    // from the screenshot. Blur and pixelate read this monitor's frozen frame.
+                    Item {
+                        visible: win.editing
+                        x: -win.ox
+                        y: -win.oy
+
+                        EditorLayer {
+                            id: editLayer
+                            doc:          CaptureState.doc
+                            imageWidth:   1920
+                            image:        win.frame
+                            sourceOffset: Qt.point(win.ox, win.oy)
+                            typingHere:   !!CaptureState.doc.text
+                                          && CaptureState.screenAt(CaptureState.doc.text.x, CaptureState.doc.text.y)?.name === win.name
+                            onTypingEnded: keys.forceActiveFocus()
+                            Component.onCompleted: if (win.name === (Quickshell.screens[0]?.name ?? ""))
+                                                       CaptureState.doc.textSize = i => editLayer.textSizeOf(i)
+                        }
                     }
 
                     // --- DIM ---
@@ -195,31 +256,43 @@ Scope {
                         width: Math.max(0, ui.width - x); height: Math.max(0, spot.height); color: ui.dim
                     }
 
+                    // --- REGION ---
+                    // The edit stage's region: border, handles, size
+                    Item {
+                        visible: win.editing
+                        x: -win.ox
+                        y: -win.oy
+                        EditorHandles {
+                            region: CaptureState.doc.crop
+                            tone:   win.tone
+                        }
+                    }
+
                     // --- WHOLE MONITOR ---
                     Rectangle {
                         anchors.fill: parent
-                        visible:      CaptureState.wholeMonitor === win.name
+                        visible:      CaptureState.wholeMonitor === win.name && !win.editing
                         color:        "transparent"
                         border.color: win.tone
                         border.width: 3
                     }
 
                     // --- GUIDES ---
-                    // Crosshair lines through the pointer while it's on nothing in particular
+                    // Crosshair lines through the pointer, over windows too (not over a code: its box is the target)
                     Rectangle {
-                        visible: win.inside && !CaptureState.dragging && !CaptureState.hoverCode && !CaptureState.hoverWindow
+                        visible: win.inside && !win.editing && !CaptureState.dragging && !CaptureState.hoverCode
                         x: Math.round(win.lx); y: 0; width: 1; height: ui.height
                         color: Qt.rgba(win.tone.r, win.tone.g, win.tone.b, 0.3)
                     }
                     Rectangle {
-                        visible: win.inside && !CaptureState.dragging && !CaptureState.hoverCode && !CaptureState.hoverWindow
+                        visible: win.inside && !win.editing && !CaptureState.dragging && !CaptureState.hoverCode
                         x: 0; y: Math.round(win.ly); width: ui.width; height: 1
                         color: Qt.rgba(win.tone.r, win.tone.g, win.tone.b, 0.3)
                     }
 
                     // --- CODES ---
                     Repeater {
-                        model: win.codesHere
+                        model: win.editing ? [] : win.codesHere
                         CaptureCodeBox {
                             required property var modelData
                             code:    modelData
@@ -231,7 +304,7 @@ Scope {
                     // --- WINDOW ---
                     // Follows the spot, so it glides with it; a window across two monitors shows on both.
                     CaptureWindowBox {
-                        visible: !!CaptureState.hoverWindow
+                        visible: !!CaptureState.hoverWindow && !win.editing
                         x: spot.x; y: spot.y; width: spot.width; height: spot.height
                         target:  CaptureState.hoverWindow
                         tone:    win.tone
@@ -306,11 +379,20 @@ Scope {
                     }
 
                     // --- HUD ---
-                    // On the pointer's monitor: at the bottom, or the top while the pointer is near the bottom
+                    // On the pointer's monitor: at the bottom, or the top while the pointer is near the bottom beside it
+                    // (or dragging there). Coming at it from above, it stays, so its mode chips can be clicked. In the
+                    // edit stage it's the toolbar, on the monitor holding most of the region (CaptureState.hudScreen):
+                    // it stays put for the pointer and only keeps clear of the region (when the top has room for it).
                     CaptureHud {
                         id: hud
-                        visible: CaptureState.pointerScreen === win.name
-                        readonly property bool atTop: win.inside && win.ly > ui.height - height - 110
+                        visible: CaptureState.hudScreen === win.name
+                        readonly property rect region:     CaptureState.doc.crop
+                        readonly property bool regionHere: region.x < win.ox + ui.width && region.x + region.width > win.ox
+                        readonly property bool atTop: win.editing
+                            ? regionHere && region.y + region.height - win.oy > ui.height - height - 60
+                              && region.y - win.oy > height + 60
+                            : win.inside && win.ly > ui.height - height - 110
+                              && (CaptureState.dragging || win.lx < x - 24 || win.lx > x + width + 24)
                         x: Math.round((ui.width - width) / 2)
                         y: atTop ? 40 : ui.height - height - 40
                         Behavior on y { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
@@ -338,6 +420,8 @@ Scope {
                         gif:          CaptureService.gif
                         audio:        CaptureService.audio
                         mic:          CaptureService.mic
+                        editing:      win.editing
+                        doc:          CaptureState.doc
                         onModePicked: mode => CaptureService.setMode(mode)
                     }
                 }
@@ -384,9 +468,14 @@ Scope {
 
                 // --- KEYS ---
                 Item {
+                    id: keys
                     anchors.fill: parent
                     focus: true
                     Keys.onPressed: event => {
+                        if (win.editing) {
+                            if (CaptureState.doc.handleKey(event)) event.accepted = true
+                            return
+                        }
                         let n = "1234".indexOf(event.text)
                         if (event.key === Qt.Key_Escape) {
                             CaptureService.cancel()

@@ -4,10 +4,12 @@
 #   capture.sh scan DIR [--codes] NAME...                grab each monitor to DIR/NAME.ppm, list windows (and QR codes)
 #   capture.sh codes DIR NAME...                         the QR codes on grabs already taken
 #   capture.sh text DIR X Y W H SCREENS [--one-line]     read a region of the desktop (scripts/ocr.sh)
-#   capture.sh shot DIR X Y W H SCREENS [--quick]        a region as a screenshot: satty, or saved + copied
+#   capture.sh shot DIR X Y W H SCREENS                  a region as a screenshot: saved and copied (quick copy)
+#   capture.sh crop DIR X Y W H SCREENS OUT              a region into the file OUT (the image editor's)
 #   capture.sh pixel DIR NAME X Y SW SH                  one pixel of a grab
-# DIR is one capture's own folder (CaptureService makes a new one each time): text, shot and pixel remove it when
-# they're done with the grabs (each ~22 MB on a 5120x1440 monitor, in RAM), and scan removes ones left behind.
+# DIR is one capture's own folder (CaptureService makes a new one each time): text, shot, crop and pixel remove it
+# when they're done with the grabs (each ~22 MB on a 5120x1440 monitor, in RAM), and scan removes ones left behind.
+# Only ever a numbered folder inside a folder named capture (drop()).
 # Regions are in global logical coordinates and may span monitors: they're cut from every grab they touch
 # (DIR/NAME.ppm) and stitched. SCREENS is "NAME:X,Y,W,H;..." per monitor (logical); a scaled monitor's grab is larger
 # than its logical size, so each part is scaled to the grab's pixels.
@@ -102,6 +104,14 @@ windows() {
         | .[] | {window: {address, class, title, x: .at[0], y: .at[1], w: .size[0], h: .size[1]}}'
 }
 
+# Removes a capture's grab folder: only <...>/capture/<number>, anything else is refused (a caller passing the wrong
+# argument must never get a parent folder deleted).
+drop() {
+    local dir=$1
+    [[ ${dir%/*} == */capture && ${dir##*/} =~ ^[0-9]+$ ]] || { echo "capture.sh: not removing $dir" >&2; return 1; }
+    rm -rf -- "$dir"
+}
+
 # The grabs are gone (a new capture started, or the runtime dir was cleared): say so under the mode's name.
 missing() {
     notify-send -a "$1" "$1 failed" "The screen grab is missing; take it again."
@@ -148,22 +158,18 @@ PY
 }
 
 # --- SHOT ---
-shot() {  # shot DIR X Y W H SCREENS [--quick]
+# Quick copy: saved to ~/Pictures/Screenshots and copied. Without quick copy a pick is edited instead (capture.sh crop
+# and the image editor, CaptureService).
+shot() {  # shot DIR X Y W H SCREENS
     local out
     mkdir -p "$SHOTS"
     out=$SHOTS/$(date '+%Y%m%d-%H%M%S').png
-    if [[ $7 == --quick ]]; then
-        compose "${@:1:6}" "$out" || missing "Screenshot"
-        rm -rf -- "$1"
-        wl-copy --type image/png < "$out"
-        # A preview (image-path) and the card's copy/open icons (x-quickshell-file, NotificationService)
-        notify-send -a "Screenshot" -h "string:image-path:$out" -h "string:x-quickshell-file:$out" \
-            "Screenshot copied" "${out##*/}"
-    else
-        compose "${@:1:6}" "$TMP/shot.png" || missing "Screenshot"
-        rm -rf -- "$1"
-        satty --filename "$TMP/shot.png" --output-filename "$out"
-    fi
+    compose "${@:1:6}" "$out" || missing "Screenshot"
+    drop "$1"
+    wl-copy --type image/png < "$out"
+    # A preview (image-path) and the card's copy/open icons (x-quickshell-file, NotificationService)
+    notify-send -a "Screenshot" -h "string:image-path:$out" -h "string:x-quickshell-file:$out" \
+        "Screenshot copied" "${out##*/}"
 }
 
 # --- PIXEL ---
@@ -181,13 +187,17 @@ pixel() {  # pixel DIR NAME X Y SW SH
 case $1 in
     scan)  shift; scan "$@" ;;
     codes) shift; codes "$@" ;;
-    pixel) shift; pixel "$@"; rm -rf -- "$1" ;;
+    pixel) shift; pixel "$@"; drop "$1" ;;
     text)
         compose "${@:2:6}" "$TMP/text.png" || missing "Text extraction"
-        rm -rf -- "$2"
+        drop "$2"
         "$HERE/ocr.sh" read "$TMP/text.png" "$8" ;;
+    crop)
+        [[ -n $8 ]] || exit 2
+        compose "${@:2:6}" "$8" || missing "Screenshot"
+        drop "$2" ;;
     shot)  shift; shot "$@" ;;
     *) echo "usage: capture.sh scan DIR [--codes] NAME... | codes DIR NAME... | text|shot DIR X Y W H SCREENS" \
-            "[--one-line|--quick] | pixel DIR NAME X Y SW SH" >&2
+            "[--one-line] | crop DIR X Y W H SCREENS OUT | pixel DIR NAME X Y SW SH" >&2
        exit 2 ;;
 esac

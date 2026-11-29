@@ -1,7 +1,9 @@
 // components/capture/CaptureHud.qml
 import QtQuick
 import qs.core
+import qs.lib
 import qs.services.ui
+import qs.components.editor
 import "../../lib/captureModes.js" as CaptureModes
 import "../../lib/colorFormat.js" as ColorFormat
 
@@ -37,6 +39,9 @@ Rectangle {
     property bool   gif:         false
     property bool   audio:       true
     property bool   mic:         false
+    // The edit stage: the mode strip and the mode's line give way to the region's size and the editor's toolbar
+    property bool      editing: false
+    property EditorDoc doc:     null
 
     signal modePicked(string mode)
 
@@ -97,7 +102,7 @@ Rectangle {
                 let one = root.dragging && root.spans > 1 ? " · records the monitor it covers most" : ""
                 return `${size} · ${sound}${root.gif ? " · GIF" : ""}${one}`
             }
-            return `${size} · ${root.quick ? "saved and copied" : "opens in satty"}`
+            return `${size} · ${root.quick ? "saved and copied" : "edit, then copy"}`
         }
         }
     }
@@ -127,6 +132,7 @@ Rectangle {
         spacing: 10
 
         CaptureModeStrip {
+            visible: !root.editing
             anchors.horizontalCenter: parent.horizontalCenter
             mode: root.mode
             tone: root.tone
@@ -134,14 +140,66 @@ Rectangle {
         }
 
         Rectangle {
+            visible: !root.editing
             anchors.horizontalCenter: parent.horizontalCenter
             width:  content.implicitWidth
             height: 1
             color:  Theme.overlay
         }
 
+        // --- EDIT STAGE ---
+        Row {
+            visible: root.editing
+            anchors.horizontalCenter: parent.horizontalCenter
+            spacing: 12
+
+            Rectangle {
+                anchors.verticalCenter: parent.verticalCenter
+                width:  38
+                height: 38
+                radius: 11
+                color:        Qt.rgba(root.tone.r, root.tone.g, root.tone.b, 0.16)
+                border.color: Qt.rgba(root.tone.r, root.tone.g, root.tone.b, 0.5)
+                border.width: 1
+
+                Text {
+                    anchors.centerIn: parent
+                    text:           CaptureModes.info("shot").glyph
+                    color:          root.tone
+                    font.family:    Theme.fontFamily
+                    font.pixelSize: 20
+                }
+            }
+
+            Column {
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 2
+
+                Text {
+                    text:           root.doc ? `${Math.round(root.doc.crop.width)} × ${Math.round(root.doc.crop.height)}` : ""
+                    color:          Theme.text
+                    font.family:    Theme.fontFamily
+                    font.pixelSize: Theme.fontSize
+                    font.bold:      true
+                }
+                Text {
+                    text:           "Enter copies · Ctrl+S saves"
+                    color:          Theme.subtext
+                    font.family:    Theme.fontFamily
+                    font.pixelSize: Theme.fontSizeSmall
+                }
+            }
+
+            EditorToolbar {
+                anchors.verticalCenter: parent.verticalCenter
+                doc:  root.doc
+                bare: true
+            }
+        }
+
         Row {
             id: content
+            visible: !root.editing
             anchors.horizontalCenter: parent.horizontalCenter
             spacing: 14
 
