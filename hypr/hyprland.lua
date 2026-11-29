@@ -662,6 +662,48 @@ do
     end
 end
 
+-- Floating windows sized like the only tile on their workspace: the monitor less its reserved area (the bar), the
+-- outer gaps (the Tower room's wider one on its workspace) and the border, read when the window opens. Size rules
+-- can't compute that, so they're resized and moved once open.
+local lone_tile_windows = {
+    { class = "^org%.pwmt%.zathura$" }, -- rule "zathura"
+}
+
+local function lone_tile(w)
+    local ws  = w.workspace and hl.get_workspace(w.workspace.id)
+    local mon = (ws and ws.monitor) or w.monitor
+    if not mon then return nil end
+    local g = { top = gaps_out.top, right = gaps_out.right, bottom = gaps_out.bottom, left = gaps_out.left }
+    if ws and tower.workspace == ws.id then
+        local geo = tower_geometry(tower.workspace, tower.side, tower.dock, tower.game)
+        if geo then g[tower.side] = geo.gap end
+    end
+    local border = tower_num(hl.get_config("general.border_size"))
+    local r      = type(mon.reserved) == "table" and mon.reserved or {}
+    local left, top = (r.left or 0) + g.left + border, (r.top or 0) + g.top + border
+    return {
+        x = math.floor(mon.x + left),
+        y = math.floor(mon.y + top),
+        w = math.floor(mon.width / mon.scale - left - (r.right or 0) - g.right - border),
+        h = math.floor(mon.height / mon.scale - top - (r.bottom or 0) - g.bottom - border),
+    }
+end
+
+hl.on("window.open", function(w)
+    if not w or not w.floating then return end
+    for _, l in ipairs(lone_tile_windows) do
+        if w.class:match(l.class) and (not l.title or w.title:match(l.title)) then
+            local box = lone_tile(w)
+            if not box then return end
+            local sel = "address:" .. w.address
+            -- Resized before the move, or the move is clamped
+            hl.dispatch(hl.dsp.window.resize({ window = sel, x = box.w, y = box.h }))
+            hl.dispatch(hl.dsp.window.move({ window = sel, x = box.x, y = box.y }))
+            return
+        end
+    end
+end)
+
 -- Waydroid-helper
 hl.window_rule({
     name   = "waydroid-helper",
@@ -670,13 +712,11 @@ hl.window_rule({
     center = true,
 })
 
--- Zathura
+-- Zathura: floating, the size of a lone tile (lone_tile_windows)
 hl.window_rule({
     name   = "zathura",
     match  = { class = "^org.pwmt.zathura$" },
     float  = true,
-    size   = { 1880, 1016 },
-    center = true,
 })
 
 -- Overlayed

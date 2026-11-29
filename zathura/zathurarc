@@ -1,8 +1,7 @@
 include atheme
 
+# Open showing the whole page (fits the window's height); s fits the width, a goes back
 set adjust-open "best-fit"
-
-set adjust-open width
 
 
 set recolor false
