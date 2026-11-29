@@ -79,6 +79,39 @@ downloaded at runtime.
 
 ---
 
+## capture.sh
+
+The capture overlay's grabs and what a pick turns into (`services/ui/capture/CaptureService.qml`, SUPER+SHIFT+S/A/P/R).
+Needs grim, jq, ImageMagick, zbar, Python, satty, wl-clipboard.
+
+**Arguments:**
+- `scan DIR [--codes] NAME...`: grabs each monitor (`grim -o`) to `DIR/NAME.ppm`, lists the windows, and with
+  `--codes` looks for QR codes. `DIR` is one capture's own folder, `<...>/capture/<number>` (anything else is refused);
+  numbered siblings older than 5 minutes are removed
+- `codes DIR NAME...`: the QR codes on grabs already taken (switching to text mode)
+- `text DIR X Y W H SCREENS [--one-line]`: reads a region of the desktop (`ocr.sh read`)
+- `shot DIR X Y W H SCREENS [--quick]`: a region as a screenshot in `~/Pictures/Screenshots`: opens it in satty, or
+  with `--quick` saves and copies it with a "Screenshot" notification (a preview through `image-path`, the card's
+  copy/open icons through `x-quickshell-file`)
+- `pixel DIR NAME X Y SW SH`: prints `R G B` of one pixel of `DIR/NAME.ppm`, `X Y` in the logical coordinates of an
+  `SWxSH` screen (the color mode's fallback)
+
+`text`, `shot` and `pixel` remove `DIR` once they've used the grabs (~22 MB per 5120×1440 monitor, in RAM).
+
+`text` and `shot` regions are in global logical coordinates and may span monitors; `SCREENS` is
+`NAME:X,Y,W,H;...` (each monitor's logical place). The region is cut from every grab it touches (`DIR/NAME.ppm`): on one
+monitor a plain crop at the grab's resolution, on several a canvas at the largest scale among them with each part
+scaled to it (gaps between monitors stay transparent).
+
+**Behavior:**
+- `scan` prints JSON lines: `{"frame": NAME, "w", "h"}` per grab as soon as all are taken; `{"window": {address,
+  class, title, x, y, w, h}}` per window on a shown workspace (global logical coordinates, front-most first: special
+  workspaces, fullscreen, floating, most recently focused); then `{"code": {"screen", "x", "y", "w", "h", "data"}}` per
+  QR code, in the grab's pixels. QR codes only (zbar on every other pixel row, capped at 0.6 s): barcodes over a whole
+  screen of text could be read out of nothing
+
+---
+
 ## clip_thumbs.sh
 
 Thumbnails for the clipboard picker's images tab (`services/ui/ClipboardService.qml`).
@@ -122,6 +155,45 @@ Hides or unhides desktop entries for the launcher's `!hidden` (`services/ui/laun
 - Writes `~/.local/share/applications/<id>.desktop` with `NoDisplay=true` (a user entry shadows the system one)
 - Copies a system entry there first, keeping `MimeType` so `xdg-open` still works; edits an existing user entry in place
 - Searches like launchers do: user flatpaks, then every XDG data dir
+
+---
+
+## ocr.sh
+
+Reading for the text extractor (`capture.sh text`, SUPER+SHIFT+A) and the clipboard picker's `t` key
+(`services/ui/ClipboardService.qml`). Needs ImageMagick, tesseract, zbar, wl-clipboard.
+
+**Arguments:** `read FILE [--one-line]`
+
+**Behavior:**
+- Copies what's in the image (`wl-copy`) and posts a "Text extraction" notification: a QR code or barcode copies what
+  it encodes, otherwise tesseract reads the text. The image is grayed, inverted when its background is dark and scaled
+  3x first (tesseract reads dark-on-light text at a decent size best)
+- `--one-line` joins the text: a line-end hyphen inside a word is dropped, other line breaks become spaces
+- `OCR_LANGS` sets tesseract's languages (default `eng`; e.g. `eng+jpn` with `tesseract-data-jpn`)
+
+---
+
+## record.sh
+
+A screen recording for the capture overlay's record mode (`services/ui/capture/RecordService.qml`, SUPER+SHIFT+R), run
+by `systemd-run --user --unit=qs-record` so a Quickshell reload can't stop it. Needs gpu-screen-recorder, ffmpeg (GIF),
+jq, wl-clipboard.
+
+**Arguments:** `run STATE TARGET [--region WxH+X+Y] [--gif] [--audio] [--mic]` (`TARGET`: a monitor name, or `region`
+with `--region` in global logical coordinates)
+
+**Behavior:**
+- Records to `~/Videos/Recordings/<stamp>.mp4` at 60 fps with the cursor; `--audio` desktop audio
+  (`default_output`), `--mic` the microphone (`default_input`), merged into one track
+- Writes `STATE` (JSON: `phase` recording/converting/done/failed, `started` ms, `file`, `target`, `region`, `gif`,
+  `audio`, `mic`, and at the end `result`, `thumb`, `seconds`, `error`) for RecordService. It ends at `done` or
+  `failed` and is left for RecordService, which posts the notification and removes it (`thumb`: the first frame,
+  640 wide, in `~/.cache/quickshell/capture/`)
+- Stops on SIGINT to the script (`systemctl --user kill --kill-whom=main -s INT qs-record`), which passes it to
+  gpu-screen-recorder once (it saves on SIGINT); job control is on so the recorder doesn't start with SIGINT ignored
+- `--gif`: then `<stamp>.gif` next to the video (ffmpeg palettegen/paletteuse: 15 fps, at most 960 wide, bayer dither)
+- The result is copied as a `file://` uri (pasting it into a chat uploads it)
 
 ---
 

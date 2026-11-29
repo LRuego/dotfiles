@@ -29,6 +29,13 @@ Built with a custom QML-based shell for high-performance and deep system integra
 *   **Packages:** pending updates and a search of the official repos and the AUR in one table. Updates, installs and removes run as background `paru` jobs with the sudo password typed in the launcher, and AUR packages are reviewed first, along with the AUR dependencies they pull in (PKGBUILD diff since the last approval, flagged lines). Details in `quickshell/components/launcher/README.md`.
 *   **Clipboard and emoji:** `SUPER+V` lists the cliphist history (text, an image grid, pins), `SUPER+.` emoji, Unicode symbol and Nerd Font glyph tabs, each one scrolling grid with category sections, plus search, skin tones and picking several at once. Both open in hjkl navigation (`Tab` to search); an emoji pastes into the window you were in, a clipboard entry copies (`Shift+Enter` pastes). Details in `quickshell/components/picker/README.md`.
 
+### 📸 Capture: screenshots, text, colors, recordings
+*   **One overlay, four keys:** `SUPER+SHIFT+S` screenshot, `SUPER+SHIFT+A` text, `SUPER+SHIFT+P` color, `SUPER+SHIFT+R` record. The screen freezes on every monitor; hover a window and it lights up with its app, title and size, click the desktop for the whole monitor, or drag a region. `1`–`4` switch modes, `Tab` toggles the mode's option, the HUD at the bottom shows what a click would do. The monitors act as one desktop: a drag can cross them.
+*   **Screenshots** open in satty (`Tab`: saved to `~/Pictures/Screenshots` and copied straight away). `SUPER+SHIFT+CTRL+S` still copies the whole screen without the overlay.
+*   **Text:** drag over text to copy it (tesseract, tuned for the dark theme; `Tab` joins it into one line), or click one of the QR codes found on screen, which get viewfinder corners and a preview of what they hold (a link, a Wi-Fi network): a click opens it (a link in the browser), Shift+click copies it. In the `SUPER+V` image grid, `t` reads a clipboard image.
+*   **Colors:** a loupe shows the pixels under the pointer; click copies HEX, RGB or HSL (`Tab`).
+*   **Recording:** gpu-screen-recorder in its own user unit (a Quickshell reload doesn't stop it) with desktop audio (`a`) and mic (`m`) toggles, or a GIF (`Tab`); a pill shows the time and a stop button, and the file is copied so it pastes into a chat as an upload. Details in `quickshell/components/capture/README.md`.
+
 ### 🔔 Notifications
 *   **Own notification daemon:** popups (at most five, spec timeouts, critical ones stay) and a notification center with one card per app, newest first; apps that replace a notification (progress, now playing) update it in place.
 *   **History and unread:** history is kept across reloads, and the bell counts messages newer than the center's last open.

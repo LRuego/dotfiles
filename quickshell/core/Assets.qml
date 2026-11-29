@@ -55,6 +55,12 @@ QtObject {
     // The neon rainbow Tower (its own glow, transparent background): the dock's emblem (DockHero)
     readonly property string towerNeonRainbow:      _resolve("icons/tower/tower-neon-rainbow.png")
     readonly property string towerFlask:            _resolve("icons/tower/flask.svg")
+    // The capture overlay's notification icons (NotificationService's rules, CaptureService, RecordService): a tile in
+    // each mode's color with viewfinder corners, like the HUD badge
+    readonly property string captureScreenshot:     _resolve("icons/capture/screenshot.svg")
+    readonly property string captureText:           _resolve("icons/capture/text.svg")
+    readonly property string captureColor:          _resolve("icons/capture/color.svg")
+    readonly property string captureRecord:         _resolve("icons/capture/record.svg")
     readonly property string tailscaleIcon:         _resolve("app/tailscale-icon.svg")
     readonly property string tailscaleOn:           _resolve("app/tailscale-on.svg")
     readonly property string tailscaleOff:          _resolve("app/tailscale-off.svg")

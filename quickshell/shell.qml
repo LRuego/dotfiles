@@ -6,6 +6,7 @@ import Quickshell.Io
 import Quickshell.Hyprland
 import qs.components.bar
 import qs.components.base
+import qs.components.capture
 import qs.components.notifications
 import qs.components.menus
 import qs.components.launcher
@@ -62,6 +63,11 @@ ShellRoot {
     Launcher {}
     ClipboardPicker {}
     EmojiPicker {}
+
+    // The capture overlay (SUPER+SHIFT+S/A/P/R: screenshot, text, color, record); its windows exist only while
+    // picking. The recording pill shows while a recording runs.
+    CaptureOverlay {}
+    CaptureRecordPill {}
 
     // The shared tooltip (TooltipService)
     ToolTip {}
