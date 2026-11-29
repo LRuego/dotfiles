@@ -7,6 +7,7 @@ import Quickshell.Hyprland
 import qs.components.bar
 import qs.components.base
 import qs.components.capture
+import qs.components.editor
 import qs.components.notifications
 import qs.components.menus
 import qs.components.launcher
@@ -68,6 +69,9 @@ ShellRoot {
     // picking. The recording pill shows while a recording runs.
     CaptureOverlay {}
     CaptureRecordPill {}
+
+    // The image editor's windows, one per open file (`qs ipc call editor open FILE`)
+    EditorWindows {}
 
     // The shared tooltip (TooltipService)
     ToolTip {}
