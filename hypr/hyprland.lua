@@ -200,6 +200,10 @@ hl.animation({ leaf = "zoomFactor",       enabled = true, speed = 7,    bezier =
 -- See https://wiki.hypr.land/Configuring/Basics/Window-Rules/#layer-rules
 hl.layer_rule({ match = { namespace = "^selection$" }, no_anim = true })
 
+-- Capture overlay (SUPER+SHIFT+S/A/P/R, components/capture/): the frozen screen has to appear and go at once, and the
+-- recording pill fades itself in
+hl.layer_rule({ name = "quickshell-capture", match = { namespace = "^quickshell-capture(-rec)?$" }, no_anim = true })
+
 -- Quickshell blur
 hl.layer_rule({
     name         = "notifications-center-blur",
@@ -830,14 +834,15 @@ hl.define_submap("passthrough", function()
     end)
 end)
 
--- Screenshot
-bind("SHIFT + S", exec([[grim -g "$(slurp -o -r -c '#ff0000ff')" -t ppm - | satty --filename - --output-filename $HOME/Pictures/Screenshots/$(date '+%Y%m%d-%H%M%S').png]]))
+-- Capture overlay (Quickshell GlobalShortcuts in components/capture/CaptureOverlay.qml): the screen freezes, then
+-- click a window, the desktop (whole monitor) or drag a region; 1–4 switch modes, Tab the mode's option, Esc cancels.
+bind("SHIFT + S", hl.dsp.global("quickshell:captureShot"))   -- screenshot → satty (Tab: save + copy)
+bind("SHIFT + A", hl.dsp.global("quickshell:captureText"))   -- text or a QR code to the clipboard
+bind("SHIFT + P", hl.dsp.global("quickshell:captureColor"))  -- the color under the loupe
+bind("SHIFT + R", hl.dsp.global("quickshell:captureRecord")) -- record (again while recording: stop)
 
 -- Instant Fullscreen Screenshot to Clipboard
-bind("SHIFT + CTRL + S", exec([[grim - | wl-copy && notify-send -a "Satty" "Satty" "Screenshot Copied to clipboard."]]))
-
--- Window-only Screenshot
-bind("CTRL + S", exec("~/.config/hypr/scripts/window_screenshot.sh"))
+bind("SHIFT + CTRL + S", exec([[grim - | wl-copy && notify-send -a "Screenshot" "Screenshot copied" "The whole screen, not saved"]]))
 
 -- Main Browser
 bind("B", exec([[~/.config/hypr/scripts/helium-safe-launch --profile-directory="Default"]]))
@@ -855,9 +860,6 @@ bind("SHIFT + ESCAPE", exec("uwsm stop"))
 bind("V",         hl.dsp.global("quickshell:clipboard"))
 bind("SHIFT + V", hl.dsp.global("quickshell:clipboardImages"))
 bind("PERIOD",    hl.dsp.global("quickshell:emoji"))
-
--- Color Picker (hyprpicker)
-bind("SHIFT + P", exec("hyprpicker -a"))
 
 -- Messaging Workspace
 bind("D",         hl.dsp.workspace.toggle_special("Discord"))
