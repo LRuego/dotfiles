@@ -29,6 +29,12 @@ Item {
     Component.onCompleted: {
         appRules = [
             { match: "satty", transient: true, icon: "satty" },
+            // The capture overlay (scripts/capture.sh and ocr.sh send through notify-send, whose -i never reaches
+            // appIcon, so the icon comes from here). Recordings stay in history, to find the file later.
+            { match: "text extraction", transient: true, icon: Assets.captureText },
+            { match: "screenshot", transient: true, icon: Assets.captureScreenshot },
+            { match: "color picker", transient: true, icon: Assets.captureColor },
+            { match: "screen recording", icon: Assets.captureRecord },
             { match: "discord", icon: "discord", action: 'hl.dsp.workspace.toggle_special("Discord")' },
         ]
         mkdirProcess.running = true
@@ -169,11 +175,13 @@ Item {
             "hasDefault": hasDefault
         }));
         let top = messages[0];
+        // An app rule's icon wins over the saved one: a group made before its rule existed keeps a stale icon otherwise
+        let ruleIcon = root._rule(e.appName, "")?.icon ?? "";
         return {
             "appName":    e.appName,
             "summary":    top.summary,
             "body":       top.body,
-            "icon":       String(e.icon ?? top.icon),
+            "icon":       ruleIcon !== "" ? ruleIcon : String(e.icon ?? top.icon),
             "image":      top.image,
             "filePath":   top.filePath,
             "notifId":    0,
@@ -321,9 +329,10 @@ Item {
         };
     }
 
-    // A received file's path (Taildrop sends it as x-taildrop-path), for the copy/open icons; "" otherwise.
+    // A file the notification is about, for the copy/open icons; "" otherwise. Taildrop sends a received file as
+    // x-taildrop-path, our own scripts a saved one as x-quickshell-file (scripts/capture.sh).
     function _filePath(n) {
-        let p = n.hints?.["x-taildrop-path"];
+        let p = n.hints?.["x-taildrop-path"] ?? n.hints?.["x-quickshell-file"];
         return typeof p === "string" && p.startsWith("/") ? root._cleanPath(p) : "";
     }
 
@@ -571,7 +580,8 @@ Item {
                 dropped.push(row.messages.get(row.messages.count - 1).notifId);
                 row.messages.remove(row.messages.count - 1);
             }
-            historyList.set(i, {
+            // The group takes its newest message's icon, so it follows an app's (or a rule's) change of icon.
+            historyList.set(i, Object.assign(msg.icon !== "" ? { "icon": msg.icon } : {}, {
                 "summary":    msg.summary,
                 "body":       msg.body,
                 "image":      msg.image,
@@ -580,7 +590,7 @@ Item {
                 "count":      row.messages.count,
                 "time":       msg.time,
                 "hasDefault": hasDefault
-            });
+            }));
             if (i > 0) historyList.move(i, 0, 1);
             root._dismissLive(dropped);
             root._recountUnread();
@@ -667,6 +677,7 @@ Item {
     // Quickshell's own notifications. Options:
     //   source:    who it's from ("VNC", "The Tower", "USB"...): its app name, so each source gets its own popup and card
     //   title, body, icon, image
+    //   file:      a file it's about: the card gets the copy/open icons (as for Taildrop)
     //   timeout:   ms (default defaultTimeout; 0 keeps it until dismissed)
     //   transient: popup only, not saved to history
     //   onClick:   function run when the popup or its card is clicked (this session only)
@@ -680,7 +691,7 @@ Item {
             "body":       String(o.body ?? ""),
             "icon":       String(o.icon ?? ""),
             "image":      String(o.image ?? ""),
-            "filePath":   "",
+            "filePath":   String(o.file ?? ""),
             "hasDefault": typeof o.onClick === "function",
             "urgency":    1
         };
@@ -691,7 +702,7 @@ Item {
             "body":       data.body,
             "icon":       data.icon,
             "image":      data.image,
-            "filePath":   "",
+            "filePath":   data.filePath,
             "notifId":    id,
             "savedId":    0,
             "time":       Date.now(),
